@@ -1,0 +1,6 @@
+{
+  "name": "Zaka Turf & Pass Arena",
+  "description": "Offline-first GTA-inspired open-world learning and street-smarts arena for Zaka District O-Level learners, teachers, youth hustlers, and ward elders.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

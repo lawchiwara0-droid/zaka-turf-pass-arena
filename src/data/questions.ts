@@ -1,0 +1,824 @@
+import { Question } from '../types/game';
+
+export const BUILTIN_QUESTIONS: Question[] = [
+  // ==========================================
+  // TRACK 1: O-LEVEL LEARNER (ZIMSEC 4005 / 4003 / 4004)
+  // ==========================================
+  {
+    id: 'ol-1',
+    track: 'olevel',
+    territoryId: 'jerera',
+    subject: 'English 4005 · Prepositions',
+    question:
+      'Choose the correct preposition: "The headmistress congratulated Chipo ___ winning the Zaka STEM robotics medal."',
+    options: ['for', 'on', 'about', 'with'],
+    correctIndex: 1,
+    trapAutopsy:
+      'ZIMSEC Trap: In formal English, "congratulate" always pairs with "on" (or "upon"), never "for". Everyday speech misleads students into picking "for".',
+  },
+  {
+    id: 'ol-2',
+    track: 'olevel',
+    territoryId: 'danda',
+    subject: 'English 4005 · Tenses',
+    question:
+      '"Neither the Danda girls\' netball captain nor the debate prefects ___ late for morning assembly."',
+    options: ['was', 'were', 'is', 'has been'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Proximity Rule Trap: With "neither...nor", the verb agrees with the nearest subject ("the debate prefects" = plural), so "were" is mandatory.',
+  },
+  {
+    id: 'ol-3',
+    track: 'olevel',
+    territoryId: 'jerera',
+    subject: 'English 4005 · Register',
+    question:
+      'In a formal letter to the Zaka Rural District Council requesting solar study lights, which closing matches "Dear Sir/Madam"?',
+    options: ['Yours sincerely,', 'Yours affectionately,', 'Yours faithfully,', 'Best regards,'],
+    correctIndex: 2,
+    trapAutopsy:
+      'Paper 1 Register Trap: When you do not know the recipient\'s name ("Dear Sir/Madam"), always close with "Yours faithfully". "Yours sincerely" is only for named recipients.',
+  },
+  {
+    id: 'ol-4',
+    track: 'olevel',
+    territoryId: 'bota-govo',
+    subject: 'English 4005 · Comprehension Inference',
+    question:
+      'Passage line: "Nyasha stared at the empty maize crib and tightened her belt without uttering a word." What does this imply?',
+    options: [
+      'She was preparing to go farming.',
+      'She quietly accepted the hardship of hunger.',
+      'Her clothes were too loose to walk in.',
+      'She was angry at the neighbours.',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Literal Reading Trap: "Tightened her belt" alongside an "empty maize crib" is an idiom for enduring scarcity quietly, not fixing clothing.',
+  },
+  {
+    id: 'ol-5',
+    track: 'olevel',
+    territoryId: 'st-anthonys',
+    subject: 'English 4005 · Conditionals',
+    question: '"If Rutendo had revised past papers, she ___ the STEM scholarship."',
+    options: ['will win', 'would win', 'would have won', 'had won'],
+    correctIndex: 2,
+    trapAutopsy:
+      '3rd Conditional Trap: Past perfect in the "if" clause ("had revised") requires "would have + past participle" in the result clause.',
+  },
+  {
+    id: 'ol-6',
+    track: 'olevel',
+    territoryId: 'ndanga',
+    subject: 'Maths 4004 · Indices & Algebra',
+    question: 'Evaluate: 2³ × 2⁻⁵ ÷ 2⁻⁴',
+    options: ['2⁻⁶', '4', '2', '1/4'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Sign Law Trap: Add exponents when multiplying (3 + (-5) = -2), then subtract when dividing (-2 - (-4) = +2). 2² = 4, not 2⁻⁶.',
+  },
+  {
+    id: 'ol-7',
+    track: 'olevel',
+    territoryId: 'panganai',
+    subject: 'Maths 4004 · Bearings & Angles',
+    question: 'The bearing of Jerera from Danda is 065°. What is the bearing of Danda from Jerera?',
+    options: ['115°', '245°', '295°', '025°'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Back-Bearing Trap: Because 065° < 180°, add 180° to reverse the direction: 065° + 180° = 245°. Subtracting from 360° gives the wrong quadrant.',
+  },
+  {
+    id: 'ol-8',
+    track: 'olevel',
+    territoryId: 'rudhanda',
+    subject: 'Maths 4004 · Percentages',
+    question: 'After a 20% discount, a solar study lamp costs $24. What was its original price?',
+    options: ['$28.80', '$30.00', '$26.40', '$44.00'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Reverse Percentage Trap: Never add 20% of $24 ($28.80)! $24 represents 80% of the original price, so divide 24 ÷ 0.80 = $30.00.',
+  },
+  {
+    id: 'ol-9',
+    track: 'olevel',
+    territoryId: 'chinorumba',
+    subject: 'Maths 4004 · Mensuration',
+    question: 'A rectangular garden at Chinorumba has perimeter 34 m and length 10 m. What is its area?',
+    options: ['340 m²', '70 m²', '140 m²', '240 m²'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Perimeter-to-Width Trap: Half the perimeter is L + W = 17 m. Width = 17 - 10 = 7 m (not 34 - 10 = 24). Area = 10 × 7 = 70 m².',
+  },
+  {
+    id: 'ol-10',
+    track: 'olevel',
+    territoryId: 'ndanga',
+    subject: 'Science 4003 · Biology',
+    question: 'Which blood vessel carries oxygenated blood from the lungs back to the heart?',
+    options: ['Pulmonary artery', 'Pulmonary vein', 'Aorta', 'Vena cava'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Vein/Artery Myth Trap: Most veins carry deoxygenated blood, EXCEPT the pulmonary vein, which brings fresh oxygenated blood from lungs to the left atrium.',
+  },
+  {
+    id: 'ol-11',
+    track: 'olevel',
+    territoryId: 'st-anthonys',
+    subject: 'Science 4003 · Chemistry',
+    question: 'When Chipo tests a gas in the St. Anthony\'s lab, it relights a glowing wooden splint. Which gas is it?',
+    options: ['Hydrogen', 'Carbon dioxide', 'Oxygen', 'Nitrogen'],
+    correctIndex: 2,
+    trapAutopsy:
+      'Lab Gas Test Trap: Hydrogen burns with a "pop" sound using a burning splint; Oxygen relights a GLOWING splint; CO₂ turns limewater milky.',
+  },
+  {
+    id: 'ol-12',
+    track: 'olevel',
+    territoryId: 'panganai',
+    subject: 'Science 4003 · Physics',
+    question:
+      'Tariro (weight 600 N) runs up Panganai hill steps 4 m high in 8 seconds during athletics training. What is her power output?',
+    options: ['2,400 W', '300 W', '1,200 W', '19,200 W'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Work vs Power Trap: Work = Force × Distance = 600 × 4 = 2,400 J. Power = Work ÷ Time = 2,400 ÷ 8 = 300 W. Stopping at 2,400 gives energy, not power!',
+  },
+  {
+    id: 'ol-13',
+    track: 'olevel',
+    territoryId: 'danda',
+    subject: 'English 4005 · Vocabulary',
+    question:
+      '"Despite the heavy downpour, the Zaka girls\' soccer and debate squad was undeterred." What does "undeterred" mean?',
+    options: [
+      'Soaked to the bone',
+      'Not discouraged from continuing',
+      'Delayed by traffic',
+      'Unprepared for questions',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Context Clue Trap: "Despite" signals contrast. Even though rain tried to stop them, they were not discouraged ("deter" = discourage).',
+  },
+  {
+    id: 'ol-14',
+    track: 'olevel',
+    territoryId: 'chinorumba',
+    subject: 'Science 4003 · Ecology',
+    question: 'Why are legumes like groundnuts rotated with maize in Zaka fields?',
+    options: [
+      'They shade out all weeds permanently.',
+      'Rhizobium bacteria in root nodules fix nitrogen into the soil.',
+      'They absorb excess phosphorus from rocks.',
+      'They stop rainfall evaporation completely.',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Crop Rotation Trap: Legumes do not create nitrogen themselves—Rhizobium bacteria inside their root nodules convert atmospheric nitrogen into nitrates for the next maize crop.',
+  },
+  {
+    id: 'ol-15',
+    track: 'olevel',
+    territoryId: 'rudhanda',
+    subject: 'Science 4003 · Electricity (STEM)',
+    question:
+      'Chipo and Tino wire a 12 V solar bulb drawing 2 A in their science project. What is the bulb\'s resistance (R = V ÷ I)?',
+    options: ['24 Ω', '6 Ω', '14 Ω', '0.16 Ω'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Ohm\'s Law Trap: R = V ÷ I = 12 ÷ 2 = 6 Ω. Multiplying 12 × 2 = 24 calculates electrical power in watts (P = V × I), not resistance!',
+  },
+  {
+    id: 'ol-16',
+    track: 'olevel',
+    territoryId: 'bota-govo',
+    subject: 'Maths 4004 · Speed & Athletics',
+    question:
+      'Zaka district 400 m sprint champion Vimbai finishes her lap in 50 seconds. What is her average speed in m/s?',
+    options: ['8 m/s', '20,000 m/s', '0.125 m/s', '50 m/s'],
+    correctIndex: 0,
+    trapAutopsy:
+      'Formula Inversion Trap: Speed = Distance ÷ Time = 400 ÷ 50 = 8 m/s. Dividing 50 ÷ 400 gives 0.125 s/m, which reverses the formula.',
+  },
+
+  // ==========================================
+  // TRACK 2: YOUTH HUSTLER / SECOND-CHANCE
+  // ==========================================
+  {
+    id: 'yh-1',
+    track: 'hustler',
+    territoryId: 'jerera',
+    subject: 'Roadrunner Poultry',
+    question:
+      'Rumbi buys 50 day-old roadrunner chicks at $1.20 each and spends $90 on feed & vaccines. 45 survive and sell at $7 each. What is her net profit?',
+    options: ['$315', '$165', '$225', '$150'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Revenue vs Profit Trap: $315 is total sales (45 × $7). Subtract BOTH chicks ($60) and feed ($90) = $150 total cost. Net profit = $315 - $150 = $165.',
+  },
+  {
+    id: 'yh-2',
+    track: 'hustler',
+    territoryId: 'chinorumba',
+    subject: 'Horticulture · Soil pH',
+    question:
+      'Your Chinorumba tomato plot tests at soil pH 4.6 and leaves show blossom-end rot. What is the smartest fix?',
+    options: [
+      'Add ammonium nitrate (AN) top-dressing immediately.',
+      'Apply agricultural lime to raise pH toward 6.0–6.5.',
+      'Flood the beds with borehole water daily.',
+      'Spray pure diesel around the stems.',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Acid Soil Trap: Ammonium nitrate makes acid soil even MORE acidic! Agricultural lime neutralizes acidity (pH 4.6 → 6.2) and supplies calcium to prevent blossom-end rot.',
+  },
+  {
+    id: 'yh-3',
+    track: 'hustler',
+    territoryId: 'rudhanda',
+    subject: 'EcoCash & Tuckshop Math',
+    question:
+      'Kuda buys a 24-pack of drinks wholesale for $12.00 and sells each bottle for $0.75. What is his percentage markup on cost?',
+    options: ['25%', '50%', '33%', '75%'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Margin vs Markup Trap: Cost per bottle = $12 ÷ 24 = $0.50. Profit per bottle = $0.25. Markup on cost = ($0.25 ÷ $0.50) × 100 = 50% (not 33% margin on selling price).',
+  },
+  {
+    id: 'yh-4',
+    track: 'hustler',
+    territoryId: 'jerera',
+    subject: 'Scam Avoidance',
+    question:
+      'Someone at Jerera sends an SMS claiming you won a $500 grant and asks for your EcoCash PIN and $10 "processing fee". What do you do?',
+    options: [
+      'Send the $10 quickly before the offer expires.',
+      'Give only the first 2 digits of your PIN to verify.',
+      'Block & delete immediately — real prizes never ask for a PIN or fee.',
+      'Forward your ID photo and PIN to their WhatsApp.',
+    ],
+    correctIndex: 2,
+    trapAutopsy:
+      'Advance-Fee Scam Trap: No legitimate bank, EcoCash agent, or NGO ever asks for your PIN or an upfront fee to unlock money. Sharing a PIN empties your wallet.',
+  },
+  {
+    id: 'yh-5',
+    track: 'hustler',
+    territoryId: 'panganai',
+    subject: 'Solar Installation Basics',
+    question:
+      'Rumbi wires a 12V 100Ah solar battery for a salon & phone-charging kiosk. Which component MUST sit between the solar panel and the battery?',
+    options: [
+      'An AC extension cord',
+      'A solar charge controller (MPPT/PWM)',
+      'A step-up transformer',
+      'A bicycle dynamo',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Direct-Wire Burnout Trap: Connecting a solar panel directly to a battery overcharges and ruins cells on sunny afternoons. Always regulate voltage through a charge controller.',
+  },
+  {
+    id: 'yh-6',
+    track: 'hustler',
+    territoryId: 'danda',
+    subject: 'Poultry Biosecurity',
+    question:
+      'Why do experienced Zaka women poultry co-op farmers place a lime or disinfectant footbath at the fowl-run door?',
+    options: [
+      'To cool down boots in October',
+      'To stop Newcastle disease and germs tracked on shoes',
+      'To polish rubber gumboots before market day',
+      'To keep snakes away by smell',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Outbreak Trap: One visitor walking in from an infected yard can wipe out an entire flock with Newcastle disease. A simple footbath protects your whole investment.',
+  },
+  {
+    id: 'yh-7',
+    track: 'hustler',
+    territoryId: 'rudhanda',
+    subject: 'Tuckshop Cashflow',
+    question:
+      'A regular customer asks for $15 grocery credit. Your entire daily working capital is $45 and supplier delivery arrives tomorrow morning. Best move?',
+    options: [
+      'Give the credit without writing it down.',
+      'Politely decline or limit credit so restock cash stays intact.',
+      'Close the tuckshop for two days.',
+      'Borrow from a loan shark at 40% weekly interest.',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Working-Capital Trap: Giving 1/3 of your stock cash as unbacked credit leaves shelves empty when the delivery truck arrives—killing tomorrow\'s sales.',
+  },
+  {
+    id: 'yh-8',
+    track: 'hustler',
+    territoryId: 'ndanga',
+    subject: 'Solar Sizing Math',
+    question:
+      'A tailoring & solar shop runs three 10W DC bulbs for 5 hours every evening. How many watt-hours (Wh) do the bulbs consume per night?',
+    options: ['30 Wh', '150 Wh', '50 Wh', '300 Wh'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Load-Sizing Trap: Total watts = 3 × 10W = 30W. Multiply by 5 hours = 150 Wh. Guessing 30 Wh forgets the hours of runtime!',
+  },
+  {
+    id: 'yh-9',
+    track: 'hustler',
+    territoryId: 'chinorumba',
+    subject: 'Horticulture · Spacing & Water',
+    question:
+      'In dry Zaka winter months, why is grass mulching around cabbage and covo beds so profitable?',
+    options: [
+      'It eliminates the need for seeds.',
+      'It cuts soil moisture evaporation and suppresses weeds.',
+      'It turns sandy soil into clay overnight.',
+      'It attracts stalk borers away from maize.',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Water-Loss Trap: Bare soil bakes under Masvingo sun and loses up to 50% of irrigation water. Mulching cuts watering labor and keeps roots cool.',
+  },
+  {
+    id: 'yh-10',
+    track: 'hustler',
+    territoryId: 'st-anthonys',
+    subject: 'EcoCash Agent Fee Math',
+    question: 'If cashing out $50 incurs a 2.5% charge, how much is the fee deducted?',
+    options: ['$2.50', '$1.25', '$0.50', '$5.00'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Percent Decimal Trap: 2.5% = 0.025 (not 0.05 or $2.50 per $50). $50 × 0.025 = $1.25. Always price transaction fees into thin-margin trades!',
+  },
+  {
+    id: 'yh-11',
+    track: 'hustler',
+    territoryId: 'bota-govo',
+    subject: 'Digital Business Safety',
+    question:
+      'You sell broilers via WhatsApp groups. A buyer sends a blurry screenshot of a bank transfer and sends a runner to collect immediately. What is the rule?',
+    options: [
+      'Hand over the chickens—screenshots are proof.',
+      'Verify actual cleared balance in your own phone/app before releasing stock.',
+      'Give half the chickens now and trust the rest.',
+      'Turn off mobile data and accept.',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Fake-POP Scam Trap: Edited payment screenshots are the #1 market fraud. Never release stock until the SMS/app balance confirms settled funds in your own account.',
+  },
+  {
+    id: 'yh-12',
+    track: 'hustler',
+    territoryId: 'bota-govo',
+    subject: 'Goat & Livestock Care',
+    question: 'Why should goats in Zaka be dewormed just before and during the rainy season?',
+    options: [
+      'Rainwater makes horns grow too fast.',
+      'Warm damp grass hatches internal roundworm larvae that cause weight loss.',
+      'Deworming replaces all grazing.',
+      'It changes goat milk into yoghurt.',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Rainy-Season Parasite Trap: Wet pasture explodes worm populations. Waiting until a goat looks skinny ("bottle jaw") means you already lost months of growth.',
+  },
+  {
+    id: 'yh-13',
+    track: 'hustler',
+    territoryId: 'ndanga',
+    subject: 'Women in Agribusiness · Drip Kits',
+    question:
+      'Rumbi switches from bucket watering to a gravity-fed drip irrigation kit for 200 tomato plants. What is the biggest financial advantage?',
+    options: [
+      'Tomatoes grow without sunlight.',
+      'Water goes straight to roots, cutting water use by up to 50% and boosting yield.',
+      'Drip tape turns into fertilizer.',
+      'It prevents birds from flying over the garden.',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Overhead Splash Trap: Overhead watering wastes water to evaporation and spreads fungal blight on leaves. Drip irrigation saves water and produces cleaner, higher-grade fruit.',
+  },
+  {
+    id: 'yh-14',
+    track: 'hustler',
+    territoryId: 'danda',
+    subject: 'Sports Event Hustle · Budgeting',
+    question:
+      'At the Zaka Schools Netball & Soccer finals, Kuda and Rumbi sell 80 fruit smoothies at $1.00 each. Ingredients & ice cost $42 and stand fee is $8. Profit?',
+    options: ['$80', '$38', '$30', '$50'],
+    correctIndex: 2,
+    trapAutopsy:
+      'Hidden-Fee Trap: Revenue = $80. Total expenses = $42 + $8 = $50 (don\'t forget the $8 stand fee!). Net profit = $80 - $50 = $30.',
+  },
+
+  // ==========================================
+  // TRACK 3: ZAKA EDUCATOR (STAFFROOM BLITZ)
+  // ==========================================
+  {
+    id: 'ed-1',
+    track: 'educator',
+    territoryId: 'danda',
+    subject: 'High-Speed Grammar',
+    question: 'Spot the ONLY grammatically flawless sentence for a Form 4 marking memo:',
+    options: [
+      'The committee have submitted their report yesterday.',
+      'Between you and I, the syllabus is concise.',
+      'Scarcely had the invigilator entered when silence fell.',
+      'Each of the candidates were given two booklets.',
+    ],
+    correctIndex: 2,
+    trapAutopsy:
+      'Staffroom Grammar Trap: "Between" takes object pronoun "me" (not "I"); "Each" is singular ("was"); "Scarcely...when" with inversion ("had the invigilator") is textbook precision.',
+  },
+  {
+    id: 'ed-2',
+    track: 'educator',
+    territoryId: 'st-anthonys',
+    subject: 'Curriculum & Assessment',
+    question:
+      'In Bloom\'s Taxonomy, asking Form 3 learners to "justify why Zaka farmers prefer drought-tolerant sorghum over late maize" tests which cognitive level?',
+    options: ['Remembering', 'Understanding', 'Evaluating', 'Copying'],
+    correctIndex: 2,
+    trapAutopsy:
+      'Assessment Trap: "Define/List" is Remembering; "Explain" is Understanding; weighing evidence to "justify" a decision is Evaluating.',
+  },
+  {
+    id: 'ed-3',
+    track: 'educator',
+    territoryId: 'ndanga',
+    subject: 'General Science Mastery',
+    question: 'Why does adding salt to boiling water raise its boiling point slightly?',
+    options: [
+      'Salt reacts explosively with oxygen.',
+      'Solute ions reduce water\'s vapour pressure, requiring higher temperature to boil.',
+      'Salt cools the bottom of the pot.',
+      'Sodium turns liquid water into steam instantly.',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Colligative Trap: Non-volatile solutes lower vapour pressure (boiling-point elevation). It is a physical particle effect, not an exothermic chemical reaction.',
+  },
+  {
+    id: 'ed-4',
+    track: 'educator',
+    territoryId: 'jerera',
+    subject: 'English Nuance',
+    question: 'What is the exact difference between "affect" and "effect" in standard academic prose?',
+    options: [
+      'They are interchangeable in exams.',
+      '"Affect" is usually a verb (to influence); "effect" is usually a noun (result).',
+      '"Effect" is only used in science.',
+      '"Affect" is past tense of "effect".',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Homophone Trap: Remember RAVEN — Remember: Affect = Verb, Effect = Noun (though "effect" as a verb means "to bring about" change).',
+  },
+  {
+    id: 'ed-5',
+    track: 'educator',
+    territoryId: 'bota-govo',
+    subject: 'Zimbabwe History & Civics',
+    question:
+      'In what year did Great Zimbabwe inspire the national bird emblem adopted at Zimbabwe\'s independence?',
+    options: ['1965', '1980', '1991', '1974'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Date Precision Trap: Zimbabwe gained independence on 18 April 1980, adopting the Soapstone Zimbabwe Bird (Hungwe) from Great Zimbabwe in Masvingo Province.',
+  },
+  {
+    id: 'ed-6',
+    track: 'educator',
+    territoryId: 'st-anthonys',
+    subject: 'Maths Pedagogy',
+    question: 'A student writes (a + b)² = a² + b². What misconception did they commit?',
+    options: [
+      'Wrong order of PEMDAS brackets',
+      'Freshman\'s Dream — forgetting the middle cross-term 2ab',
+      'Dividing by zero',
+      'Confusing perimeter with volume',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Algebraic Expansion Trap: (a + b)(a + b) = a² + 2ab + b². Dropping 2ab is the classic error across Form 2–4 classes.',
+  },
+  {
+    id: 'ed-7',
+    track: 'educator',
+    territoryId: 'rudhanda',
+    subject: 'Pedagogy · Competence & Feedback',
+    question:
+      'What is the primary purpose of continuous diagnostic feedback during a term rather than waiting for November exams?',
+    options: [
+      'To increase paperwork for the head',
+      'To spot learning gaps early and adjust remediation while students can still improve',
+      'To rank students on the noticeboard every Friday',
+      'To eliminate practical lessons',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Formative Trap: Summative exams measure after teaching ends; diagnostic/formative checks steer instruction in time to rescue struggling learners.',
+  },
+  {
+    id: 'ed-8',
+    track: 'educator',
+    territoryId: 'chinorumba',
+    subject: 'Geography & Climate',
+    question: 'Zaka District lies mostly within which Zimbabwean agro-ecological natural regions?',
+    options: [
+      'Region I only (Eastern Highlands tea belt)',
+      'Regions III, IV, and V (semi-intensive to semi-extensive rainfall)',
+      'Coastal mangrove zone',
+      'Equatorial rainforest belt',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Region Trap: Region I is Nyanga/Chimanimani. Zaka (Masvingo) spans moderate-to-low rainfall zones III, IV, and V—making small grains and conservation agriculture vital.',
+  },
+  {
+    id: 'ed-9',
+    track: 'educator',
+    territoryId: 'jerera',
+    subject: 'Spelling & Usage',
+    question: 'Choose the correctly spelled word commonly misspelled in staffroom circulars:',
+    options: ['Accomodation', 'Accommodation', 'Acommodation', 'Accommodashion'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Double-Letter Trap: "Accommodation" has TWO c\'s and TWO m\'s — big enough to accommodate two couples!',
+  },
+  {
+    id: 'ed-10',
+    track: 'educator',
+    territoryId: 'panganai',
+    subject: 'Physics & Astronomy',
+    question: 'Why do we experience seasons (summer vs winter) in Zimbabwe?',
+    options: [
+      'Earth moves dramatically closer to the Sun in December.',
+      'Earth\'s axis is tilted at 23.5°, changing sunlight angle and day length.',
+      'The Moon blocks solar heat in June.',
+      'Ocean currents reverse direction every July.',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Distance Myth Trap: Earth is actually slightly closer to the Sun in January, yet Northern Hemisphere has winter—axial tilt (23.5°), not orbital distance, drives seasons.',
+  },
+  {
+    id: 'ed-11',
+    track: 'educator',
+    territoryId: 'danda',
+    subject: 'Girls in STEM & Classroom Equity',
+    question:
+      'Madam Moyo notices girls hesitate to volunteer in Form 3 Physics practicals. Which classroom practice builds equal STEM leadership fastest?',
+    options: [
+      'Assign girls to note-taking while boys handle apparatus.',
+      'Rotate hands-on apparatus roles and use Think-Pair-Share so every girl and boy leads experiments.',
+      'Skip practicals for the whole term.',
+      'Seat girls at the back of the lab.',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Role-Stereotype Trap: Relegating girls to "secretaries" in group labs widens the STEM confidence gap. Rotating hands-on leadership unlocks equal mastery.',
+  },
+  {
+    id: 'ed-12',
+    track: 'educator',
+    territoryId: 'panganai',
+    subject: 'Chemistry · Acids & Bases',
+    question: 'What colour does universal indicator turn in a strong alkali such as concentrated sodium hydroxide?',
+    options: ['Red', 'Yellow', 'Dark purple / violet', 'Bright orange'],
+    correctIndex: 2,
+    trapAutopsy:
+      'Litmus vs Universal Trap: Litmus turns blue in alkali, whereas Universal Indicator goes green (neutral pH 7) → blue (weak alkali) → deep violet/purple (pH 13–14).',
+  },
+  {
+    id: 'ed-13',
+    track: 'educator',
+    territoryId: 'rudhanda',
+    subject: 'School Sports & Leadership',
+    question:
+      'Coach Sir Ncube and Madam Moyo prepare both girls\' netball and boys\' football squads for Zaka District finals. Why is hydration before thirst critical?',
+    options: [
+      'Water makes shoes heavier.',
+      'By the time an athlete feels thirsty, mild dehydration has already slowed reaction speed and stamina.',
+      'Drinking water only matters in winter.',
+      'Thirst increases muscle strength.',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Sports Science Trap: Thirst lags behind fluid loss. Scheduled water breaks keep concentration sharp in the second half under Masvingo afternoon heat.',
+  },
+
+  // ==========================================
+  // TRACK 4: PARENT / WARD ELDER (HERITAGE & WISDOM)
+  // ==========================================
+  {
+    id: 'el-1',
+    track: 'elder',
+    territoryId: 'jerera',
+    subject: 'ChiShona Tsumo (Proverbs)',
+    question: 'Pedzisa tsumo iyi: "Chara chimwe ___"',
+    options: [
+      'hachitswanyi inda.',
+      'chinotema muti.',
+      'hachina simba rekumhanya.',
+      'chinodya sadza.',
+    ],
+    correctIndex: 0,
+    trapAutopsy:
+      'Tsika & Tsumo: "Chara chimwe hachitswanyi inda" (One finger cannot crush a louse) teaches unity—mothers, fathers, teachers, and youth must pull together!',
+  },
+  {
+    id: 'el-2',
+    track: 'elder',
+    territoryId: 'rudhanda',
+    subject: 'ChiShona Tsumo (Proverbs)',
+    question: 'Chii chinoreva tsumo yekuti "Kandiro kanoenda kunobva kamwe"?',
+    options: [
+      'Ndima dzese dzinoda mvura.',
+      'Kudyidzana nekubatsirana kunoita kuti vanhu varambe vachigarisana.',
+      'Usapa munhu chikafu kana asingashandi.',
+      'Midziyo yemumba inofanira kugara yakachena.',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Tsumo Meaning: A small plate goes where another plate comes from—mutual kindness and reciprocity keep a village strong.',
+  },
+  {
+    id: 'el-3',
+    track: 'elder',
+    territoryId: 'st-anthonys',
+    subject: 'ChiShona Tsumo (Proverbs)',
+    question: 'Kana Ambuya Mai Shingi vachiti "Mwana washe muranda kumwe", vari kudzidzisei?',
+    options: [
+      'Kuzvikudza nekutonga vamwe',
+      'Kuzvininipisa nekuremekedza vanhu kwese kwaunoenda',
+      'Kusatya mitemo yenzira',
+      'Kusiya chikoro uchangotanga',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Humility Wisdom: "Mwana washe muranda kumwe" reminds every young person that even royalty at home must show humility and respect abroad.',
+  },
+  {
+    id: 'el-4',
+    track: 'elder',
+    territoryId: 'chinorumba',
+    subject: 'Masvingo & Zaka Geography',
+    question: 'Which major river system drains Zaka\'s southern/eastern catchment toward the Lowveld?',
+    options: ['Zambezi River', 'Chiredzi / Runde system', 'Limpopo River directly at Jerera', 'Nile River'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Geography Trap: Zaka lies in Masvingo Province; its seasonal rivers (like Chivaka/Chiredzi) feed the Runde-Save catchment toward Chiredzi, not the Zambezi in the north.',
+  },
+  {
+    id: 'el-5',
+    track: 'elder',
+    territoryId: 'jerera',
+    subject: 'Zaka Heritage & Landmarks',
+    question: 'What is the main administrative and commercial growth point serving Zaka District?',
+    options: ['Gutu-Mpandawana', 'Jerera', 'Ngundu', 'Nyika'],
+    correctIndex: 1,
+    trapAutopsy:
+      'District Map Trap: Gutu-Mpandawana is Gutu District, Nyika is Bikita, Ngundu is Chivi. Jerera is Zaka District\'s central growth point!',
+  },
+  {
+    id: 'el-6',
+    track: 'elder',
+    territoryId: 'panganai',
+    subject: 'Household Budgeting',
+    question:
+      'Mai Shingi and Baba Farai earn $180 after selling groundnuts. School fees due next week are $95, seed & inputs $45, food & essentials $40. Safest priority?',
+    options: [
+      'Spend $100 on luxuries first, then borrow for fees.',
+      'Ring-fence $95 fees + $45 seed + $40 essentials before any non-essential spend.',
+      'Put all $180 into a single risky bet.',
+      'Wait until schools close to buy next season\'s seed.',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Harvest-Flush Trap: Harvest cash disappears fast if fees and next season\'s seed aren\'t set aside on Day 1. Locking priorities first protects the whole family.',
+  },
+  {
+    id: 'el-7',
+    track: 'elder',
+    territoryId: 'bota-govo',
+    subject: 'Civic & Community Wisdom',
+    question: 'Why does the "Zunde raMambo" (Chief\'s Granary) tradition matter in rural wards?',
+    options: [
+      'It is only a dancing competition.',
+      'Community members farm a shared field to feed orphans, elders, and vulnerable families in lean months.',
+      'It taxes travelers at roadblocks.',
+      'It bans modern maize varieties.',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Heritage Trap: Zunde raMambo is an indigenous social safety net—shared labour building food security for widows, orphans, and elders.',
+  },
+  {
+    id: 'el-8',
+    track: 'elder',
+    territoryId: 'ndanga',
+    subject: 'ChiShona Tsumo (Proverbs)',
+    question: 'Tsanangura tsumo iyi: "Chembere mukadzi hazvienzani nekurara mugota."',
+    options: [
+      'Vakwegura havakwanisi kubika.',
+      'Chinhu chidiki kana chisina kunaka zvakanyanya chiri nani pane kushaya zvachose.',
+      'Varume vose vanofanira kugara mudhorobha.',
+      'Kuchema hakupedzi nzara.',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Wisdom Trap: Having modest means or support beats having nothing at all—appreciate and build from what you have ("Half a loaf is better than none").',
+  },
+  {
+    id: 'el-9',
+    track: 'elder',
+    territoryId: 'danda',
+    subject: 'Equal Education for Daughters & Sons',
+    question:
+      'A ward parent wants both their daughter Chipo and son Tino to pass O-Level Maths and Science. What helps MOST at home?',
+    options: [
+      'Giving household chores only to the daughter until 10 PM.',
+      'Sharing chores fairly and giving both children a quiet 1-hour lamp-lit study slot daily.',
+      'Taking away science revision books.',
+      'Comparing them negatively to neighbours every morning.',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Chore-Burden Trap: Overloading girls with late-night chores cuts study time and hurts ZIMSEC passes. Sharing home chores fairly lifts both daughters and sons!',
+  },
+  {
+    id: 'el-10',
+    track: 'elder',
+    territoryId: 'bota-govo',
+    subject: 'Masvingo & Zimbabwe Heritage',
+    question: 'The name "Dzimbabwe" (from which Zimbabwe comes) translates from ChiShona to:',
+    options: [
+      'Land of deep rivers',
+      'Houses of stone (Dzimba dza mabwe)',
+      'Valley of green grass',
+      'Mountain of copper',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Etymology Trap: "Dzimba dza mabwe" means Houses of Stone—honouring the dry-stone granite walls of Great Zimbabwe built without mortar.',
+  },
+  {
+    id: 'el-11',
+    track: 'elder',
+    territoryId: 'ndanga',
+    subject: 'Health & Civic Care',
+    question:
+      'During rainy months, why do Ndanga clinic nurses urge households to clear stagnant water in old tins and tyres?',
+    options: [
+      'To improve cell phone signal',
+      'To destroy mosquito breeding sites and reduce malaria risk',
+      'To make yards look wider for bicycles',
+      'To attract more rain clouds',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Prevention Trap: Still water inside discarded tyres and tins breeds Anopheles mosquitoes within days. Clearing standing water saves clinic trips and lives.',
+  },
+  {
+    id: 'el-12',
+    track: 'elder',
+    territoryId: 'panganai',
+    subject: 'ChiShona Tsumo (Proverbs)',
+    question: 'Pedzisa tsumo iyi: "Kugocha kunoda kwaamai, kwemwana ___"',
+    options: [
+      'kunodzima moto.',
+      'kunoziva nyama.',
+      'kunopa vanhu mufaro.',
+      'kunotora nguva refu.',
+    ],
+    correctIndex: 0,
+    trapAutopsy:
+      'Tsumo Wisdom: "Kugocha kunoda kwaamai, kwemwana kunodzima moto" warns against impatience or rushing tasks—guidance and experience prevent spoiling the work.',
+  },
+  {
+    id: 'el-13',
+    track: 'elder',
+    territoryId: 'chinorumba',
+    subject: 'Ward Leadership · Women & Co-ops',
+    question:
+      'Why do Zaka wards elect both women and men onto school development (SDC) and irrigation committees?',
+    options: [
+      'To make meetings longer',
+      'Women manage household food, water, and school needs daily—their leadership improves decisions for everyone.',
+      'Only men understand budgets',
+      'Committees never discuss school fees',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Inclusion Trap: Decisions about water points, clinics, and school levies succeed best when mothers, fathers, youth, and elders hold equal voice.',
+  },
+];
