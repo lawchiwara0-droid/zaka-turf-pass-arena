@@ -13,6 +13,7 @@ import {
 import { CHARACTER_TRACKS, getTrackAvatar } from '../data/territories';
 import {
   ActiveMissionMeta,
+  AvatarGender,
   DuelPlayerState,
   PlayMode,
   Question,
@@ -48,6 +49,7 @@ interface ArenaPlayViewProps {
   duelQuestionsP1: Question[];
   duelQuestionsP2: Question[];
   initialWantedStars: number;
+  primaryGender?: AvatarGender;
   missionMeta?: ActiveMissionMeta;
   initialDuelP1?: DuelPlayerState;
   initialDuelP2?: DuelPlayerState;
@@ -67,6 +69,7 @@ export const ArenaPlayView: React.FC<ArenaPlayViewProps> = ({
   duelQuestionsP1,
   duelQuestionsP2,
   initialWantedStars,
+  primaryGender = 'female',
   missionMeta,
   initialDuelP1,
   initialDuelP2,
@@ -513,7 +516,13 @@ export const ArenaPlayView: React.FC<ArenaPlayViewProps> = ({
         {/* Character Track & Avatar Context + Question */}
         {(() => {
           const activeTrack = activeQuestion.track;
-          const activeAvatar = getTrackAvatar(activeTrack);
+          const duelSideGender: AvatarGender =
+            isDuel && activeDuelPlayerIdx === 1
+              ? primaryGender === 'female'
+                ? 'male'
+                : 'female'
+              : primaryGender;
+          const activeAvatar = getTrackAvatar(activeTrack, duelSideGender);
           return (
             <div className="mt-4 flex items-center gap-3">
               <img

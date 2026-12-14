@@ -1,6 +1,8 @@
-export type TrackId = 'olevel' | 'hustler' | 'educator' | 'elder';
+export type TrackId = 'primary' | 'olevel' | 'hustler' | 'educator' | 'elder';
 
 export type AvatarGender = 'female' | 'male';
+
+export type SchoolTier = 'primary' | 'secondary';
 
 export type PlayMode = 'solo' | 'duel';
 
@@ -88,8 +90,11 @@ export interface PlayerProgress {
   unlockedStage: number; // 1 to 5
   passedGraduations: number[];
   clearedStages: number[];
+  grade7ClearedStages: number[];
+  schoolTier: SchoolTier;
   crewName: string;
   selectedTrack: TrackId;
+  primaryGender: AvatarGender;
   rigUpgrades: RigUpgrades;
   parentVault: ParentVaultState;
   missionsCompleted: number;

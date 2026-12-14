@@ -10,6 +10,8 @@ interface MissionOutcomeViewProps {
   crewName: string;
   selectedTrackName: string;
   selectedAvatarName: string;
+  isGrade7?: boolean;
+  grade7ClearedCount?: number;
   totalBankroll: number;
   totalRespect: number;
   ownedCount: number;
@@ -23,6 +25,8 @@ export const MissionOutcomeView: React.FC<MissionOutcomeViewProps> = ({
   crewName,
   selectedTrackName,
   selectedAvatarName,
+  isGrade7 = false,
+  grade7ClearedCount = 0,
   totalBankroll,
   totalRespect,
   ownedCount,
@@ -131,6 +135,8 @@ export const MissionOutcomeView: React.FC<MissionOutcomeViewProps> = ({
       correct: soloSummary.correct,
       totalQuestions: soloSummary.totalQuestions,
       bestStreak: soloSummary.bestStreak,
+      isGrade7,
+      grade7ClearedCount,
     });
 
     return (

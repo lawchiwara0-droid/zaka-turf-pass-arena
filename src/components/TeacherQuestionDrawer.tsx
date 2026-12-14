@@ -14,6 +14,15 @@ interface TeacherQuestionDrawerProps {
 
 const SAMPLE_JSON_TEMPLATE = [
   {
+    track: 'primary',
+    subject: 'Grade 7 Maths · Percentages',
+    question: 'Express 4/5 as a percentage.',
+    options: ['45%', '80%', '54%', '75%'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Fraction-to-Percent Rule: Multiply (4 ÷ 5) × 100% = 0.8 × 100% = 80%, not 45%.',
+  },
+  {
     track: 'olevel',
     subject: 'English 4005 · Concord',
     question: 'Each of the Zaka debate finalists ___ awarded a certificate.',
@@ -47,8 +56,8 @@ export const TeacherQuestionDrawer: React.FC<TeacherQuestionDrawerProps> = ({
   onDeleteQuestion,
 }) => {
   const [activeTab, setActiveTab] = useState<'form' | 'json' | 'bank'>('form');
-  const [track, setTrack] = useState<TrackId>('olevel');
-  const [subject, setSubject] = useState('English 4005 · Revision');
+  const [track, setTrack] = useState<TrackId>('primary');
+  const [subject, setSubject] = useState('Grade 7 English · Revision');
   const [questionText, setQuestionText] = useState('');
   const [optA, setOptA] = useState('');
   const [optB, setOptB] = useState('');
@@ -104,7 +113,7 @@ export const TeacherQuestionDrawer: React.FC<TeacherQuestionDrawerProps> = ({
         setFeedbackMsg({ type: 'err', text: 'JSON must be an array [ {...}, ... ].' });
         return;
       }
-      const validTracks: TrackId[] = ['olevel', 'hustler', 'educator', 'elder'];
+      const validTracks: TrackId[] = ['primary', 'olevel', 'hustler', 'educator', 'elder'];
       const imported: Question[] = [];
       for (const item of parsed) {
         if (

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { getTrackAvatar } from '../data/territories';
-import { RigUpgrades, TrackId } from '../types/game';
+import { AvatarGender, RigUpgrades, TrackId } from '../types/game';
 import {
   createDistrictLandmarkCluster,
   DistrictLandmarkRig,
@@ -82,11 +82,37 @@ function createBadgeTexture(label: string, bgHex: string, textHex: string): THRE
   return makeTex(c, 1, 1, 4);
 }
 
+function createDoorDecalTexture(
+  schoolName: string,
+  badgeHex: string,
+  isPrimary: boolean
+): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(512, 144);
+  ctx.fillStyle = '#0B0E14';
+  ctx.fillRect(0, 0, 512, 144);
+  ctx.strokeStyle = badgeHex;
+  ctx.lineWidth = 8;
+  ctx.strokeRect(6, 6, 500, 132);
+  ctx.fillStyle = badgeHex;
+  ctx.font = '800 26px "Plus Jakarta Sans", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(isPrimary ? 'GRADE 7 · ZAKA PRIMARY' : 'ZAKA DISTRICT CREW', 256, 40);
+  ctx.fillStyle = '#F8FAFC';
+  const label = (schoolName || 'ZAKA SCHOOLS HUB').toUpperCase().slice(0, 24);
+  ctx.font = '800 40px "Barlow Condensed", sans-serif';
+  ctx.fillText(label, 256, 98);
+  return makeTex(c, 1, 1, 4);
+}
+
 export function createHighwayPickupTruck(
   track: TrackId,
-  upgrades: RigUpgrades = { engineLevel: 1, suspensionLevel: 1, solarBoosterLevel: 1 }
+  upgrades: RigUpgrades = { engineLevel: 1, suspensionLevel: 1, solarBoosterLevel: 1 },
+  primaryGender: AvatarGender = 'female',
+  schoolName = "St. Anthony's High"
 ): PickupTruckRig {
-  const avatar = getTrackAvatar(track);
+  const avatar = getTrackAvatar(track, primaryGender);
+  const isRallyRacer = track === 'primary';
   const root = new THREE.Group();
   const chassisGroup = new THREE.Group();
   root.add(chassisGroup);
@@ -210,75 +236,158 @@ export function createHighwayPickupTruck(
   );
 
   // ==========================================================
-  // 1. SCULPTED DOUBLE-CAB BODYWORK (Forward = -Z, Rear = +Z)
+  // 1. SCULPTED BODYWORK (JUNIOR RALLY RACER vs DOUBLE-CAB PICKUP)
   // ==========================================================
-  // Sculpted lower body + sloped aerodynamic hood profile (up to window beltline y = 1.16)
-  const cabShape = new THREE.Shape();
-  cabShape.moveTo(-2.22, 0.5);
-  cabShape.lineTo(-2.28, 0.96); // front nose fascia
-  cabShape.lineTo(-1.02, 1.16); // sloped aerodynamic hood
-  cabShape.lineTo(0.84, 1.16); // double-cab beltline
-  cabShape.lineTo(0.84, 0.5);
-  cabShape.closePath();
+  if (isRallyRacer) {
+    // Sleek Junior Rally Racer Hatchback/Coupe Silhouette
+    const rallyShape = new THREE.Shape();
+    rallyShape.moveTo(-2.18, 0.44);
+    rallyShape.lineTo(-2.26, 0.84); // low front rally splitter nose
+    rallyShape.lineTo(-1.05, 1.08); // aerodynamic sloped rally hood
+    rallyShape.lineTo(1.75, 1.08); // sporty hatchback beltline
+    rallyShape.lineTo(2.14, 0.72); // sloped rally rear deck
+    rallyShape.lineTo(2.12, 0.44);
+    rallyShape.closePath();
 
-  const cabGeo = geo(
-    new THREE.ExtrudeGeometry(cabShape, {
-      depth: 1.92,
-      bevelEnabled: true,
-      bevelThickness: 0.06,
-      bevelSize: 0.05,
-      bevelSegments: 2,
-    })
-  );
-  cabGeo.translate(0, 0, -0.96);
-  cabGeo.rotateY(-Math.PI / 2);
-  const sculptedCab = new THREE.Mesh(cabGeo, paintMat);
-  chassisGroup.add(sculptedCab);
+    const rallyGeo = geo(
+      new THREE.ExtrudeGeometry(rallyShape, {
+        depth: 1.88,
+        bevelEnabled: true,
+        bevelThickness: 0.06,
+        bevelSize: 0.05,
+        bevelSegments: 2,
+      })
+    );
+    rallyGeo.translate(0, 0, -0.94);
+    rallyGeo.rotateY(-Math.PI / 2);
+    const rallyBody = new THREE.Mesh(rallyGeo, paintMat);
+    chassisGroup.add(rallyBody);
 
-  // Hollow Cabin Greenhouse: Roof Cap + Sloped A-Pillars + B/C-Pillars + Dark Cabin Floor
-  const cabinFloor = new THREE.Mesh(geo(new THREE.BoxGeometry(1.78, 0.08, 1.48)), polymerMat);
-  cabinFloor.position.set(0, 1.02, 0.06);
-  const roofCap = new THREE.Mesh(geo(new THREE.BoxGeometry(1.86, 0.1, 1.42)), paintMat);
-  roofCap.position.set(0, 1.78, 0.12);
-  chassisGroup.add(cabinFloor, roofCap);
+    // Rally Greenhouse & Fastback Rear Hatch
+    const cabinFloor = new THREE.Mesh(geo(new THREE.BoxGeometry(1.74, 0.08, 1.56)), polymerMat);
+    cabinFloor.position.set(0, 0.96, 0.08);
+    const roofCap = new THREE.Mesh(geo(new THREE.BoxGeometry(1.76, 0.09, 1.48)), trimMat);
+    roofCap.position.set(0, 1.68, 0.2);
+    chassisGroup.add(cabinFloor, roofCap);
 
-  const aPillarGeo = geo(new THREE.BoxGeometry(0.11, 0.78, 0.12));
-  const bPillarGeo = geo(new THREE.BoxGeometry(0.1, 0.64, 0.12));
-  const cPillarGeo = geo(new THREE.BoxGeometry(0.12, 0.66, 0.16));
-  for (const sx of [-0.9, 0.9]) {
-    const aPillar = new THREE.Mesh(aPillarGeo, paintMat);
-    aPillar.position.set(sx, 1.47, -0.79);
-    aPillar.rotation.x = 0.62;
-    const bPillar = new THREE.Mesh(bPillarGeo, polymerMat);
-    bPillar.position.set(sx * 1.02, 1.46, 0.08);
-    const cPillar = new THREE.Mesh(cPillarGeo, paintMat);
-    cPillar.position.set(sx, 1.47, 0.76);
-    chassisGroup.add(aPillar, bPillar, cPillar);
+    const aPillarGeo = geo(new THREE.BoxGeometry(0.1, 0.76, 0.11));
+    const bPillarGeo = geo(new THREE.BoxGeometry(0.09, 0.62, 0.11));
+    const cPillarGeo = geo(new THREE.BoxGeometry(0.12, 0.72, 0.14));
+    for (const sx of [-0.86, 0.86]) {
+      const aPillar = new THREE.Mesh(aPillarGeo, paintMat);
+      aPillar.position.set(sx, 1.38, -0.76);
+      aPillar.rotation.x = 0.68;
+      const bPillar = new THREE.Mesh(bPillarGeo, polymerMat);
+      bPillar.position.set(sx * 1.01, 1.38, 0.1);
+      const cPillar = new THREE.Mesh(cPillarGeo, paintMat);
+      cPillar.position.set(sx, 1.36, 1.06);
+      cPillar.rotation.x = -0.58;
+      chassisGroup.add(aPillar, bPillar, cPillar);
+    }
+
+    // Sporty Front Rally Splitter & Rear Diffuser
+    const splitter = new THREE.Mesh(geo(new THREE.BoxGeometry(2.12, 0.09, 0.42)), trimMat);
+    splitter.position.set(0, 0.37, -2.26);
+    const sideSkirtL = new THREE.Mesh(geo(new THREE.BoxGeometry(0.14, 0.1, 2.0)), trimMat);
+    sideSkirtL.position.set(-1.02, 0.38, 0);
+    const sideSkirtR = new THREE.Mesh(geo(new THREE.BoxGeometry(0.14, 0.1, 2.0)), trimMat);
+    sideSkirtR.position.set(1.02, 0.38, 0);
+    const diffuser = new THREE.Mesh(geo(new THREE.BoxGeometry(1.9, 0.16, 0.25)), polymerMat);
+    diffuser.position.set(0, 0.4, 2.18);
+
+    // Wide Rear Rally Wing Spoiler on Twin Uprights
+    const wingBlade = new THREE.Mesh(geo(new THREE.BoxGeometry(2.04, 0.08, 0.42)), trimMat);
+    wingBlade.position.set(0, 1.66, 1.88);
+    wingBlade.rotation.x = 0.14;
+    const wingFinL = new THREE.Mesh(geo(new THREE.BoxGeometry(0.06, 0.22, 0.46)), paintMat);
+    wingFinL.position.set(-1.02, 1.66, 1.88);
+    const wingFinR = new THREE.Mesh(geo(new THREE.BoxGeometry(0.06, 0.22, 0.46)), paintMat);
+    wingFinR.position.set(1.02, 1.66, 1.88);
+    const wingPostL = new THREE.Mesh(geo(new THREE.BoxGeometry(0.07, 0.52, 0.18)), polymerMat);
+    wingPostL.position.set(-0.62, 1.38, 1.82);
+    const wingPostR = new THREE.Mesh(geo(new THREE.BoxGeometry(0.07, 0.52, 0.18)), polymerMat);
+    wingPostR.position.set(0.62, 1.38, 1.82);
+
+    chassisGroup.add(
+      splitter,
+      sideSkirtL,
+      sideSkirtR,
+      diffuser,
+      wingBlade,
+      wingFinL,
+      wingFinR,
+      wingPostL,
+      wingPostR
+    );
+  } else {
+    // Sculpted lower body + sloped aerodynamic hood profile (up to window beltline y = 1.16)
+    const cabShape = new THREE.Shape();
+    cabShape.moveTo(-2.22, 0.5);
+    cabShape.lineTo(-2.28, 0.96); // front nose fascia
+    cabShape.lineTo(-1.02, 1.16); // sloped aerodynamic hood
+    cabShape.lineTo(0.84, 1.16); // double-cab beltline
+    cabShape.lineTo(0.84, 0.5);
+    cabShape.closePath();
+
+    const cabGeo = geo(
+      new THREE.ExtrudeGeometry(cabShape, {
+        depth: 1.92,
+        bevelEnabled: true,
+        bevelThickness: 0.06,
+        bevelSize: 0.05,
+        bevelSegments: 2,
+      })
+    );
+    cabGeo.translate(0, 0, -0.96);
+    cabGeo.rotateY(-Math.PI / 2);
+    const sculptedCab = new THREE.Mesh(cabGeo, paintMat);
+    chassisGroup.add(sculptedCab);
+
+    // Hollow Cabin Greenhouse: Roof Cap + Sloped A-Pillars + B/C-Pillars + Dark Cabin Floor
+    const cabinFloor = new THREE.Mesh(geo(new THREE.BoxGeometry(1.78, 0.08, 1.48)), polymerMat);
+    cabinFloor.position.set(0, 1.02, 0.06);
+    const roofCap = new THREE.Mesh(geo(new THREE.BoxGeometry(1.86, 0.1, 1.42)), paintMat);
+    roofCap.position.set(0, 1.78, 0.12);
+    chassisGroup.add(cabinFloor, roofCap);
+
+    const aPillarGeo = geo(new THREE.BoxGeometry(0.11, 0.78, 0.12));
+    const bPillarGeo = geo(new THREE.BoxGeometry(0.1, 0.64, 0.12));
+    const cPillarGeo = geo(new THREE.BoxGeometry(0.12, 0.66, 0.16));
+    for (const sx of [-0.9, 0.9]) {
+      const aPillar = new THREE.Mesh(aPillarGeo, paintMat);
+      aPillar.position.set(sx, 1.47, -0.79);
+      aPillar.rotation.x = 0.62;
+      const bPillar = new THREE.Mesh(bPillarGeo, polymerMat);
+      bPillar.position.set(sx * 1.02, 1.46, 0.08);
+      const cPillar = new THREE.Mesh(cPillarGeo, paintMat);
+      cPillar.position.set(sx, 1.47, 0.76);
+      chassisGroup.add(aPillar, bPillar, cPillar);
+    }
+
+    // Underbody steel ladder chassis & side step bars
+    const frameRail = new THREE.Mesh(geo(new THREE.BoxGeometry(1.56, 0.22, 4.56)), steelMat);
+    frameRail.position.set(0, 0.44, 0.05);
+    const stepL = new THREE.Mesh(geo(new THREE.BoxGeometry(0.18, 0.07, 1.75)), steelMat);
+    stepL.position.set(-1.08, 0.42, 0.02);
+    const stepR = new THREE.Mesh(geo(new THREE.BoxGeometry(0.18, 0.07, 1.75)), steelMat);
+    stepR.position.set(1.08, 0.42, 0.02);
+    chassisGroup.add(frameRail, stepL, stepR);
+
+    // Recessed Rear Pickup Cargo Bed (Inner dark liner + Painted outer walls + Tailgate)
+    const bedFloor = new THREE.Mesh(geo(new THREE.BoxGeometry(1.78, 0.26, 1.6)), polymerMat);
+    bedFloor.position.set(0, 0.62, 1.62);
+    const bedFrontWall = new THREE.Mesh(geo(new THREE.BoxGeometry(1.78, 0.54, 0.1)), polymerMat);
+    bedFrontWall.position.set(0, 0.92, 0.88);
+    const bedSideL = new THREE.Mesh(geo(new THREE.BoxGeometry(0.18, 0.64, 1.68)), paintMat);
+    bedSideL.position.set(-0.96, 0.88, 1.62);
+    const bedSideR = new THREE.Mesh(geo(new THREE.BoxGeometry(0.18, 0.64, 1.68)), paintMat);
+    bedSideR.position.set(0.96, 0.88, 1.62);
+    const tailgate = new THREE.Mesh(geo(new THREE.BoxGeometry(1.78, 0.62, 0.14)), paintMat);
+    tailgate.position.set(0, 0.88, 2.39);
+    const tailgateHandle = new THREE.Mesh(geo(new THREE.BoxGeometry(0.32, 0.08, 0.06)), chromeMat);
+    tailgateHandle.position.set(0, 1.09, 2.47);
+    chassisGroup.add(bedFloor, bedFrontWall, bedSideL, bedSideR, tailgate, tailgateHandle);
   }
-
-  // Underbody steel ladder chassis & side step bars
-  const frameRail = new THREE.Mesh(geo(new THREE.BoxGeometry(1.56, 0.22, 4.56)), steelMat);
-  frameRail.position.set(0, 0.44, 0.05);
-  const stepL = new THREE.Mesh(geo(new THREE.BoxGeometry(0.18, 0.07, 1.75)), steelMat);
-  stepL.position.set(-1.08, 0.42, 0.02);
-  const stepR = new THREE.Mesh(geo(new THREE.BoxGeometry(0.18, 0.07, 1.75)), steelMat);
-  stepR.position.set(1.08, 0.42, 0.02);
-  chassisGroup.add(frameRail, stepL, stepR);
-
-  // Recessed Rear Pickup Cargo Bed (Inner dark liner + Painted outer walls + Tailgate)
-  const bedFloor = new THREE.Mesh(geo(new THREE.BoxGeometry(1.78, 0.26, 1.6)), polymerMat);
-  bedFloor.position.set(0, 0.62, 1.62);
-  const bedFrontWall = new THREE.Mesh(geo(new THREE.BoxGeometry(1.78, 0.54, 0.1)), polymerMat);
-  bedFrontWall.position.set(0, 0.92, 0.88);
-  const bedSideL = new THREE.Mesh(geo(new THREE.BoxGeometry(0.18, 0.64, 1.68)), paintMat);
-  bedSideL.position.set(-0.96, 0.88, 1.62);
-  const bedSideR = new THREE.Mesh(geo(new THREE.BoxGeometry(0.18, 0.64, 1.68)), paintMat);
-  bedSideR.position.set(0.96, 0.88, 1.62);
-  const tailgate = new THREE.Mesh(geo(new THREE.BoxGeometry(1.78, 0.62, 0.14)), paintMat);
-  tailgate.position.set(0, 0.88, 2.39);
-  const tailgateHandle = new THREE.Mesh(geo(new THREE.BoxGeometry(0.32, 0.08, 0.06)), chromeMat);
-  tailgateHandle.position.set(0, 1.09, 2.47);
-  chassisGroup.add(bedFloor, bedFrontWall, bedSideL, bedSideR, tailgate, tailgateHandle);
 
   // Flared Front & Rear Wheel Arches (sculpted half-torus / arch polymer flares)
   const archGeo = geo(new THREE.TorusGeometry(0.56, 0.11, 8, 16, Math.PI));
@@ -289,26 +398,45 @@ export function createHighwayPickupTruck(
     [1.02, 1.48],
   ];
   for (const [ax, az] of archCoords) {
-    const arch = new THREE.Mesh(archGeo, polymerMat);
+    const arch = new THREE.Mesh(archGeo, isRallyRacer ? trimMat : polymerMat);
     arch.rotation.y = Math.PI / 2;
     arch.position.set(ax, 0.48, az);
     chassisGroup.add(arch);
   }
 
-  // Livery Hood & Side Racing Stripes + Tailgate Driver Nameplate
+  // Livery Hood & Side Racing Stripes + School Name Door Decals + Tailgate Plate
   const hoodStripe = new THREE.Mesh(geo(new THREE.BoxGeometry(0.62, 0.04, 1.24)), trimMat);
-  hoodStripe.position.set(0, 1.11, -1.62);
+  hoodStripe.position.set(0, isRallyRacer ? 1.04 : 1.11, -1.62);
   hoodStripe.rotation.x = 0.15;
-  const sideStripeL = new THREE.Mesh(geo(new THREE.BoxGeometry(0.04, 0.12, 4.42)), trimMat);
-  sideStripeL.position.set(-1.05, 0.79, 0.08);
-  const sideStripeR = new THREE.Mesh(geo(new THREE.BoxGeometry(0.04, 0.12, 4.42)), trimMat);
-  sideStripeR.position.set(1.05, 0.79, 0.08);
+  const sideStripeL = new THREE.Mesh(geo(new THREE.BoxGeometry(0.04, 0.12, 4.32)), trimMat);
+  sideStripeL.position.set(-1.04, 0.76, 0.04);
+  const sideStripeR = new THREE.Mesh(geo(new THREE.BoxGeometry(0.04, 0.12, 4.32)), trimMat);
+  sideStripeR.position.set(1.04, 0.76, 0.04);
   chassisGroup.add(hoodStripe, sideStripeL, sideStripeR);
+
+  // School Name Painted on Both Vehicle Doors (Left & Right Doors)
+  const doorTex = tex(createDoorDecalTexture(schoolName, avatar.badgeHex, isRallyRacer));
+  const doorDecalMat = mat(
+    new THREE.MeshBasicMaterial({
+      map: doorTex,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    })
+  );
+  const doorDecalGeo = geo(new THREE.PlaneGeometry(1.18, 0.34));
+  const doorDecalL = new THREE.Mesh(doorDecalGeo, doorDecalMat);
+  doorDecalL.position.set(-1.03, 0.89, -0.15);
+  doorDecalL.rotation.y = -Math.PI / 2;
+  const doorDecalR = new THREE.Mesh(doorDecalGeo, doorDecalMat);
+  doorDecalR.position.set(1.03, 0.89, -0.15);
+  doorDecalR.rotation.y = Math.PI / 2;
+  chassisGroup.add(doorDecalL, doorDecalR);
 
   const plateTex = tex(createBadgeTexture(avatar.name, '#0B0E14', avatar.badgeHex));
   const plateMat = mat(new THREE.MeshBasicMaterial({ map: plateTex }));
   const plateMesh = new THREE.Mesh(geo(new THREE.PlaneGeometry(1.16, 0.34)), plateMat);
-  plateMesh.position.set(0, 0.84, 2.47);
+  plateMesh.position.set(0, isRallyRacer ? 0.74 : 0.84, isRallyRacer ? 2.18 : 2.47);
   chassisGroup.add(plateMesh);
 
   // ==========================================================
@@ -336,20 +464,21 @@ export function createHighwayPickupTruck(
     g.position.set(xPos, 1.06, 0.08);
     const isFemale = avatar.gender === 'female';
 
+    const occupantFemale = isDriver ? isFemale : isRallyRacer ? !isFemale : isFemale;
     const seat = new THREE.Mesh(geo(new THREE.BoxGeometry(0.46, 0.56, 0.14)), polymerMat);
     seat.position.set(0, 0.24, 0.24);
 
     // Tapered female vs broader male torso silhouette visible through windshield & rear glass
-    const torsoWidth = isFemale ? 0.33 : 0.42;
+    const torsoWidth = occupantFemale ? 0.33 : 0.42;
     const torso = new THREE.Mesh(
       geo(new THREE.BoxGeometry(torsoWidth, 0.42, 0.22)),
-      isDriver ? driverOutfitMat : polymerMat
+      isDriver || isRallyRacer ? driverOutfitMat : polymerMat
     );
     torso.position.set(0, 0.22, 0.04);
 
     const collar = new THREE.Mesh(
-      geo(new THREE.BoxGeometry(isFemale ? 0.18 : 0.22, 0.08, 0.24)),
-      isDriver ? driverAccentMat : polymerMat
+      geo(new THREE.BoxGeometry(occupantFemale ? 0.18 : 0.22, 0.08, 0.24)),
+      isDriver || isRallyRacer ? driverAccentMat : polymerMat
     );
     collar.position.set(0, 0.4, 0.03);
 
@@ -358,7 +487,33 @@ export function createHighwayPickupTruck(
     g.add(seat, torso, collar, head);
 
     if (isDriver) {
-      if (track === 'olevel') {
+      if (track === 'primary') {
+        const tie = new THREE.Mesh(geo(new THREE.BoxGeometry(0.07, 0.2, 0.04)), driverHatMat);
+        tie.position.set(0, 0.28, -0.08);
+        g.add(tie);
+        if (isFemale) {
+          // Tadiwa (Girl): Braids + twin sky-blue ribbons
+          const hairCap = new THREE.Mesh(
+            geo(new THREE.SphereGeometry(0.155, 10, 10, 0, Math.PI * 2, 0, Math.PI * 0.62)),
+            hairDarkMat
+          );
+          hairCap.position.set(0, 0.56, 0.05);
+          const ribGeo = geo(new THREE.BoxGeometry(0.08, 0.07, 0.07));
+          const rL = new THREE.Mesh(ribGeo, driverOutfitMat);
+          rL.position.set(-0.14, 0.61, 0.04);
+          const rR = new THREE.Mesh(ribGeo, driverOutfitMat);
+          rR.position.set(0.14, 0.61, 0.04);
+          g.add(hairCap, rL, rR);
+        } else {
+          // Anesu (Boy): Short neat hair
+          const hair = new THREE.Mesh(
+            geo(new THREE.CylinderGeometry(0.145, 0.15, 0.08, 10)),
+            hairDarkMat
+          );
+          hair.position.set(0, 0.64, 0.04);
+          g.add(hair);
+        }
+      } else if (track === 'olevel') {
         // Chipo (Female): Twin sculpted braided hair puffs + hairband
         const hairCap = new THREE.Mesh(
           geo(new THREE.SphereGeometry(0.155, 10, 10, 0, Math.PI * 2, 0, Math.PI * 0.62)),
@@ -418,14 +573,14 @@ export function createHighwayPickupTruck(
         g.add(brim, crown, hatBand);
       }
     } else {
-      // Co-driver clean matching silhouette
-      if (isFemale) {
+      // Co-driver clean matching silhouette (for primary track: Anesu & Tadiwa ride together!)
+      if (occupantFemale) {
         const coHair = new THREE.Mesh(
           geo(new THREE.SphereGeometry(0.155, 8, 8, 0, Math.PI * 2, 0, Math.PI * 0.6)),
           hairDarkMat
         );
         coHair.position.set(0, 0.56, 0.05);
-        const coBun = new THREE.Mesh(geo(new THREE.SphereGeometry(0.075, 8, 8)), hairDarkMat);
+        const coBun = new THREE.Mesh(geo(new THREE.SphereGeometry(0.075, 8, 8)), isRallyRacer ? driverOutfitMat : hairDarkMat);
         coBun.position.set(0, 0.62, 0.16);
         g.add(coHair, coBun);
       } else {
@@ -444,25 +599,26 @@ export function createHighwayPickupTruck(
     geo(new THREE.TorusGeometry(0.16, 0.025, 6, 14)),
     polymerMat
   );
-  steeringWheel.position.set(0.38, 1.32, -0.34);
+  steeringWheel.position.set(0.38, isRallyRacer ? 1.24 : 1.32, -0.34);
   steeringWheel.rotation.x = 0.45;
   chassisGroup.add(buildOccupant(0.38, true), buildOccupant(-0.38, false), steeringWheel);
 
   // Semi-reflective tinted windows (renderOrder = 2 so cabin figures show through cleanly)
-  const windshield = new THREE.Mesh(geo(new THREE.BoxGeometry(1.72, 0.72, 0.04)), glassMat);
-  windshield.position.set(0, 1.47, -0.8);
-  windshield.rotation.x = 0.62;
+  const windshield = new THREE.Mesh(geo(new THREE.BoxGeometry(1.66, 0.7, 0.04)), glassMat);
+  windshield.position.set(0, isRallyRacer ? 1.38 : 1.47, -0.78);
+  windshield.rotation.x = isRallyRacer ? 0.68 : 0.62;
   windshield.renderOrder = 2;
 
-  const rearGlass = new THREE.Mesh(geo(new THREE.BoxGeometry(1.68, 0.56, 0.04)), glassMat);
-  rearGlass.position.set(0, 1.47, 0.8);
+  const rearGlass = new THREE.Mesh(geo(new THREE.BoxGeometry(1.64, 0.56, 0.04)), glassMat);
+  rearGlass.position.set(0, isRallyRacer ? 1.38 : 1.47, isRallyRacer ? 1.15 : 0.8);
+  if (isRallyRacer) rearGlass.rotation.x = -0.58;
   rearGlass.renderOrder = 2;
 
   const sideGlassL = new THREE.Mesh(geo(new THREE.BoxGeometry(0.04, 0.56, 1.28)), glassMat);
-  sideGlassL.position.set(-0.92, 1.47, 0.08);
+  sideGlassL.position.set(isRallyRacer ? -0.88 : -0.92, isRallyRacer ? 1.38 : 1.47, 0.08);
   sideGlassL.renderOrder = 2;
   const sideGlassR = new THREE.Mesh(geo(new THREE.BoxGeometry(0.04, 0.56, 1.28)), glassMat);
-  sideGlassR.position.set(0.92, 1.47, 0.08);
+  sideGlassR.position.set(isRallyRacer ? 0.88 : 0.92, isRallyRacer ? 1.38 : 1.47, 0.08);
   sideGlassR.renderOrder = 2;
   chassisGroup.add(windshield, rearGlass, sideGlassL, sideGlassR);
 
@@ -516,34 +672,55 @@ export function createHighwayPickupTruck(
   rearBumper.position.set(0, 0.46, 2.46);
   chassisGroup.add(rearBumper);
 
-  // Tubular Bed Roll-Bar behind cab + Roof Cargo Rack + Amber Lightbar Beacons
-  const rollCross = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.055, 0.055, 1.78, 10)), chromeMat);
-  rollCross.rotation.z = Math.PI / 2;
-  rollCross.position.set(0, 1.84, 0.98);
-  const rollPostGeo = geo(new THREE.CylinderGeometry(0.055, 0.055, 0.72, 8));
-  for (const sx of [-0.84, 0.84]) {
-    const post = new THREE.Mesh(rollPostGeo, chromeMat);
-    post.position.set(sx, 1.5, 0.98);
-    const brace = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.045, 0.045, 0.95, 8)), chromeMat);
-    brace.position.set(sx, 1.48, 1.38);
-    brace.rotation.x = 0.75;
-    chassisGroup.add(post, brace);
-  }
-  chassisGroup.add(rollCross);
+  if (!isRallyRacer) {
+    // Tubular Bed Roll-Bar behind cab + Roof Cargo Rack + Amber Lightbar Beacons
+    const rollCross = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.055, 0.055, 1.78, 10)), chromeMat);
+    rollCross.rotation.z = Math.PI / 2;
+    rollCross.position.set(0, 1.84, 0.98);
+    const rollPostGeo = geo(new THREE.CylinderGeometry(0.055, 0.055, 0.72, 8));
+    for (const sx of [-0.84, 0.84]) {
+      const post = new THREE.Mesh(rollPostGeo, chromeMat);
+      post.position.set(sx, 1.5, 0.98);
+      const brace = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.045, 0.045, 0.95, 8)), chromeMat);
+      brace.position.set(sx, 1.48, 1.38);
+      brace.rotation.x = 0.75;
+      chassisGroup.add(post, brace);
+    }
+    chassisGroup.add(rollCross);
 
-  // Roof Cargo Rack + Twin Amber Lightbar Beacons
-  const rackFrame = new THREE.Mesh(geo(new THREE.BoxGeometry(1.48, 0.07, 1.18)), steelMat);
-  rackFrame.position.set(0, 1.88, 0.08);
-  const lightBarBase = new THREE.Mesh(geo(new THREE.BoxGeometry(1.14, 0.08, 0.22)), polymerMat);
-  lightBarBase.position.set(0, 1.93, -0.35);
-  const beaconL = new THREE.Mesh(geo(new THREE.BoxGeometry(0.38, 0.11, 0.18)), beaconLeftMat);
-  beaconL.position.set(-0.32, 1.98, -0.35);
-  const beaconR = new THREE.Mesh(geo(new THREE.BoxGeometry(0.38, 0.11, 0.18)), beaconRightMat);
-  beaconR.position.set(0.32, 1.98, -0.35);
-  chassisGroup.add(rackFrame, lightBarBase, beaconL, beaconR);
+    // Roof Cargo Rack + Twin Amber Lightbar Beacons
+    const rackFrame = new THREE.Mesh(geo(new THREE.BoxGeometry(1.48, 0.07, 1.18)), steelMat);
+    rackFrame.position.set(0, 1.88, 0.08);
+    const lightBarBase = new THREE.Mesh(geo(new THREE.BoxGeometry(1.14, 0.08, 0.22)), polymerMat);
+    lightBarBase.position.set(0, 1.93, -0.35);
+    const beaconL = new THREE.Mesh(geo(new THREE.BoxGeometry(0.38, 0.11, 0.18)), beaconLeftMat);
+    beaconL.position.set(-0.32, 1.98, -0.35);
+    const beaconR = new THREE.Mesh(geo(new THREE.BoxGeometry(0.38, 0.11, 0.18)), beaconRightMat);
+    beaconR.position.set(0.32, 1.98, -0.35);
+    chassisGroup.add(rackFrame, lightBarBase, beaconL, beaconR);
+  } else {
+    // Rally Roof Air Intake Scoop + Compact Rally Light Beacons
+    const roofScoop = new THREE.Mesh(geo(new THREE.BoxGeometry(0.48, 0.16, 0.56)), paintMat);
+    roofScoop.position.set(0, 1.77, -0.05);
+    const scoopLip = new THREE.Mesh(geo(new THREE.BoxGeometry(0.38, 0.09, 0.08)), polymerMat);
+    scoopLip.position.set(0, 1.77, -0.33);
+    const beaconL = new THREE.Mesh(geo(new THREE.BoxGeometry(0.28, 0.08, 0.14)), beaconLeftMat);
+    beaconL.position.set(-0.46, 1.75, -0.22);
+    const beaconR = new THREE.Mesh(geo(new THREE.BoxGeometry(0.28, 0.08, 0.14)), beaconRightMat);
+    beaconR.position.set(0.46, 1.75, -0.22);
+    chassisGroup.add(roofScoop, scoopLip, beaconL, beaconR);
+  }
 
   // Track-specific Rear Bed & Roof Cargo + Purchased Rig Upgrades
-  if (track === 'olevel') {
+  if (track === 'primary') {
+    // Rally fog light round pods mounted on front bumper
+    const fogGeo = geo(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 12).rotateX(Math.PI / 2));
+    for (const sx of [-0.35, 0.35]) {
+      const fog = new THREE.Mesh(fogGeo, headlightMat);
+      fog.position.set(sx, 0.56, -2.35);
+      chassisGroup.add(fog);
+    }
+  } else if (track === 'olevel') {
     const trunkMat = mat(new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.55 }));
     const trunk = new THREE.Mesh(geo(new THREE.BoxGeometry(1.26, 0.44, 0.95)), trunkMat);
     trunk.position.set(0, 0.96, 1.66);
@@ -572,24 +749,28 @@ export function createHighwayPickupTruck(
   }
 
   // Upgrade Level 2+ Visuals: Hood Turbo Scoop, Roof Spotlights, Solar Roof Array
+  const roofMountY = isRallyRacer ? 1.76 : 1.95;
   if (upgrades.engineLevel >= 2) {
     const scoop = new THREE.Mesh(geo(new THREE.BoxGeometry(0.56, 0.12, 0.52)), chromeMat);
-    scoop.position.set(0, 1.15, -1.48);
+    scoop.position.set(0, isRallyRacer ? 1.11 : 1.15, -1.48);
     scoop.rotation.x = 0.14;
-    const snorkel = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.055, 0.06, 0.92, 8)), polymerMat);
-    snorkel.position.set(0.98, 1.46, -0.78);
-    chassisGroup.add(scoop, snorkel);
+    if (!isRallyRacer) {
+      const snorkel = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.055, 0.06, 0.92, 8)), polymerMat);
+      snorkel.position.set(0.98, 1.46, -0.78);
+      chassisGroup.add(snorkel);
+    }
+    chassisGroup.add(scoop);
   }
   if (upgrades.suspensionLevel >= 2) {
-    const spotBar = new THREE.Mesh(geo(new THREE.BoxGeometry(1.38, 0.12, 0.16)), chromeMat);
-    spotBar.position.set(0, 1.98, -0.52);
+    const spotBar = new THREE.Mesh(geo(new THREE.BoxGeometry(1.32, 0.12, 0.16)), chromeMat);
+    spotBar.position.set(0, roofMountY + 0.02, -0.52);
     const spotLensMat = mat(
       new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfef08a, emissiveIntensity: 2.2 })
     );
     const spotGeo = geo(new THREE.CylinderGeometry(0.08, 0.08, 0.1, 10).rotateX(Math.PI / 2));
-    for (const sx of [-0.46, -0.16, 0.16, 0.46]) {
+    for (const sx of [-0.44, -0.15, 0.15, 0.44]) {
       const lamp = new THREE.Mesh(spotGeo, spotLensMat);
-      lamp.position.set(sx, 1.98, -0.61);
+      lamp.position.set(sx, roofMountY + 0.02, -0.61);
       chassisGroup.add(lamp);
     }
     chassisGroup.add(spotBar);
@@ -598,8 +779,8 @@ export function createHighwayPickupTruck(
     const upgSolarMat = mat(
       new THREE.MeshPhysicalMaterial({ color: 0x0c4a6e, roughness: 0.16, metalness: 0.88, clearcoat: 1 })
     );
-    const upgSolar = new THREE.Mesh(geo(new THREE.BoxGeometry(1.34, 0.07, 0.9)), upgSolarMat);
-    upgSolar.position.set(0, 1.95, 0.16);
+    const upgSolar = new THREE.Mesh(geo(new THREE.BoxGeometry(1.3, 0.07, 0.86)), upgSolarMat);
+    upgSolar.position.set(0, roofMountY, 0.34);
     chassisGroup.add(upgSolar);
   }
 

@@ -29,7 +29,7 @@ import {
   AnimatedCharacterRig,
   createAnimatedCharacterRig,
 } from '../three/zakaDistrictScenery';
-import { Question, RigUpgrades, TrackId } from '../types/game';
+import { AvatarGender, Question, RigUpgrades, TrackId } from '../types/game';
 import { soundEngine } from '../utils/soundEngine';
 import { buildWhatsAppVictoryFlex } from '../utils/storage';
 
@@ -69,6 +69,8 @@ interface HighwayRunner3DProps {
   stage: HighwayStage;
   hasNextStage: boolean;
   selectedTrack: TrackId;
+  primaryGender: AvatarGender;
+  grade7ClearedCount: number;
   rigUpgrades: RigUpgrades;
   crewName: string;
   totalBankroll: number;
@@ -104,6 +106,8 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
   stage,
   hasNextStage,
   selectedTrack,
+  primaryGender,
+  grade7ClearedCount,
   rigUpgrades,
   crewName,
   totalBankroll,
@@ -147,6 +151,8 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
   const propsRef = useRef({
     stage,
     selectedTrack,
+    primaryGender,
+    crewName,
     rigUpgrades,
     onCollectCash,
     onCollectRep,
@@ -155,6 +161,8 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
   propsRef.current = {
     stage,
     selectedTrack,
+    primaryGender,
+    crewName,
     rigUpgrades,
     onCollectCash,
     onCollectRep,
@@ -226,7 +234,7 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
     soundEngine.playNitroBoost();
   };
 
-  // Swap truck livery or animated driver if user changes avatar or upgrades
+  // Swap truck livery or animated driver if user changes avatar, school name, or upgrades
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene) return;
@@ -234,7 +242,12 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
       scene.remove(truckRigRef.current.root);
       truckRigRef.current.dispose();
     }
-    const nextTruck = createHighwayPickupTruck(selectedTrack, rigUpgrades);
+    const nextTruck = createHighwayPickupTruck(
+      selectedTrack,
+      rigUpgrades,
+      primaryGender,
+      crewName
+    );
     nextTruck.root.position.set(simRef.current.truckX, 0, 0);
     scene.add(nextTruck.root);
     truckRigRef.current = nextTruck;
@@ -243,11 +256,11 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
       scene.remove(heroCharRef.current.root);
       heroCharRef.current.dispose();
     }
-    const nextHero = createAnimatedCharacterRig(selectedTrack, 1.05);
+    const nextHero = createAnimatedCharacterRig(selectedTrack, 1.05, primaryGender);
     nextHero.root.visible = false;
     scene.add(nextHero.root);
     heroCharRef.current = nextHero;
-  }, [selectedTrack, rigUpgrades]);
+  }, [selectedTrack, primaryGender, crewName, rigUpgrades]);
 
   // Keyboard Controls: A/D/Left/Right lanes, W/Up/Space Nitro, 1-4 Tollgate Breach
   useEffect(() => {
@@ -386,15 +399,21 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
     const env = createHighwayEnvironment(renderer.capabilities.getMaxAnisotropy());
     scene.add(env.root);
 
-    // Hero Pickup Truck + Animated 3D Character standing beside rig at Tollgates
+    // Hero Pickup / Rally Racer + Animated 3D Character standing beside rig at Tollgates
     const truckRig = createHighwayPickupTruck(
       propsRef.current.selectedTrack,
-      propsRef.current.rigUpgrades
+      propsRef.current.rigUpgrades,
+      propsRef.current.primaryGender,
+      propsRef.current.crewName
     );
     scene.add(truckRig.root);
     truckRigRef.current = truckRig;
 
-    const heroChar = createAnimatedCharacterRig(propsRef.current.selectedTrack, 1.05);
+    const heroChar = createAnimatedCharacterRig(
+      propsRef.current.selectedTrack,
+      1.05,
+      propsRef.current.primaryGender
+    );
     heroChar.root.visible = false;
     scene.add(heroChar.root);
     heroCharRef.current = heroChar;
@@ -988,7 +1007,8 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
     }
   };
 
-  const avatar = getTrackAvatar(selectedTrack);
+  const isGrade7 = selectedTrack === 'primary';
+  const avatar = getTrackAvatar(selectedTrack, primaryGender);
   const trackObj = CHARACTER_TRACKS.find((t) => t.id === selectedTrack) ?? CHARACTER_TRACKS[0];
   const progressPct = Math.min(
     100,
@@ -1013,6 +1033,8 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
     correct: quizCorrect,
     totalQuestions: breachQuestions.length,
     bestStreak,
+    isGrade7,
+    grade7ClearedCount,
   });
 
   const handleCopyFlex = async () => {
@@ -1052,6 +1074,8 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
               <span className="text-slate-300">
                 Driver: <strong className="text-white">{avatar.name}</strong> ({avatar.roleLabel})
               </span>
+              <span className="text-slate-500">·</span>
+              <span className="font-semibold text-sky-300">{crewName}</span>
             </div>
             <div className="mt-1 flex items-center gap-2">
               <div className="h-2 w-36 sm:w-52 overflow-hidden rounded-full bg-[#0B0E14] border border-white/10">
@@ -1196,10 +1220,12 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
         {phase === 'BRAKING_AT_GATE' && (
           <div className="pointer-events-none absolute inset-x-4 bottom-6 mx-auto max-w-md rounded-xl border border-red-500/70 bg-[#180E12]/95 px-4 py-3 text-center shadow-2xl">
             <div className="font-display text-2xl font-extrabold tracking-wide text-red-400">
-              TOLLGATE CHECKPOINT AHEAD!
+              {isGrade7 ? 'GRADE 7 PROMOTION TOLLGATE AHEAD!' : 'TOLLGATE CHECKPOINT AHEAD!'}
             </div>
             <p className="text-xs text-slate-300">
-              Pass ≥50% (2/4) on the Breach Challenge to smash the gate open.
+              {isGrade7
+                ? `Score ≥50% (Grade C / Units 1–5) to promote ${crewName} toward Grade 7 Graduation!`
+                : 'Pass ≥50% (2/4) on the Breach Challenge to smash the gate open.'}
             </p>
           </div>
         )}
@@ -1211,6 +1237,7 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
+                    {isGrade7 ? 'Grade 7 Promotion Gate · ' : ''}
                     {stage.gateTitle} · Breach Question {qIndex + 1}/{breachQuestions.length}
                   </div>
                   <div className="text-xs text-slate-400">{activeQuestion.subject}</div>
@@ -1329,14 +1356,20 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
                     }`}
                   >
                     {phase === 'STAGE_CLEARED'
-                      ? 'STAGE CLEARED! RESPECT +'
+                      ? isGrade7
+                        ? grade7ClearedCount >= 5
+                          ? 'GRADE 7 GRADUATED! UNITS 1–5!'
+                          : 'GRADE 7 TOLLGATE PROMOTED!'
+                        : 'STAGE CLEARED! RESPECT +'
                       : 'GATE LOCKED — RETRY STAGE'}
                   </h3>
                   <p className="text-xs text-slate-300">
                     {phase === 'STAGE_CLEARED'
-                      ? `${stage.name} breached (${quizCorrect}/${breachQuestions.length} hits) · Rank: ${getRankTitle(
-                          totalRespect
-                        )}`
+                      ? isGrade7
+                        ? `${crewName} passed Grade C (${quizCorrect}/${breachQuestions.length}) · Grade 7 Gates: ${grade7ClearedCount}/5 · Rank: ${getRankTitle(totalRespect)}`
+                        : `${stage.name} breached (${quizCorrect}/${breachQuestions.length} hits) · Rank: ${getRankTitle(
+                            totalRespect
+                          )}`
                       : `Scored ${quizCorrect}/${breachQuestions.length} — need ≥50% (2/4 Grade C Pass) to smash the ${stage.gateTitle}.`}
                   </p>
                 </div>

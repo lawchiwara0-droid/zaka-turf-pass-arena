@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Swords, X } from 'lucide-react';
 import { CHARACTER_TRACKS, getTrackAvatar } from '../data/territories';
-import { Territory, TrackId } from '../types/game';
+import { AvatarGender, Territory, TrackId } from '../types/game';
 
 export interface DuelSetupConfig {
   p1Name: string;
@@ -14,12 +14,20 @@ interface DuelSetupModalProps {
   isOpen: boolean;
   territory: Territory;
   defaultTrack: TrackId;
+  primaryGender: AvatarGender;
   defaultCrew: string;
   onClose: () => void;
   onStartDuel: (config: DuelSetupConfig) => void;
 }
 
 const QUICK_MATCHUPS = [
+  {
+    label: 'Tadiwa vs Anesu (Grade 7)',
+    p1Name: 'Tadiwa (Grade 7)',
+    p1Track: 'primary' as TrackId,
+    p2Name: 'Anesu (Grade 7)',
+    p2Track: 'primary' as TrackId,
+  },
   {
     label: 'Chipo vs Sir Ncube',
     p1Name: 'Chipo (O-Level)',
@@ -41,24 +49,18 @@ const QUICK_MATCHUPS = [
     p2Name: 'Rumbi (Solar & Agri)',
     p2Track: 'hustler' as TrackId,
   },
-  {
-    label: 'Sir Ncube vs Baba Farai',
-    p1Name: 'Sir Ncube (Staffroom)',
-    p1Track: 'educator' as TrackId,
-    p2Name: 'Baba Farai (Heritage)',
-    p2Track: 'elder' as TrackId,
-  },
 ];
 
 export const DuelSetupModal: React.FC<DuelSetupModalProps> = ({
   isOpen,
   territory,
   defaultTrack,
+  primaryGender,
   defaultCrew,
   onClose,
   onStartDuel,
 }) => {
-  const [p1Name, setP1Name] = useState(defaultCrew || getTrackAvatar(defaultTrack).name);
+  const [p1Name, setP1Name] = useState(defaultCrew || getTrackAvatar(defaultTrack, primaryGender).name);
   const [p1Track, setP1Track] = useState<TrackId>(defaultTrack);
   const [p2Name, setP2Name] = useState('Sir Ncube');
   const [p2Track, setP2Track] = useState<TrackId>('educator');
@@ -75,15 +77,15 @@ export const DuelSetupModal: React.FC<DuelSetupModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onStartDuel({
-      p1Name: p1Name.trim() || getTrackAvatar(p1Track).name,
+      p1Name: p1Name.trim() || getTrackAvatar(p1Track, primaryGender).name,
       p1Track,
-      p2Name: p2Name.trim() || getTrackAvatar(p2Track).name,
+      p2Name: p2Name.trim() || getTrackAvatar(p2Track, primaryGender).name,
       p2Track,
     });
   };
 
-  const p1Avatar = getTrackAvatar(p1Track);
-  const p2Avatar = getTrackAvatar(p2Track);
+  const p1Avatar = getTrackAvatar(p1Track, primaryGender);
+  const p2Avatar = getTrackAvatar(p2Track, primaryGender === 'female' ? 'male' : 'female');
 
   return (
     <div

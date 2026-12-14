@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { getTrackAvatar } from '../data/territories';
-import { TrackId } from '../types/game';
+import { AvatarGender, TrackId } from '../types/game';
 
 export interface AnimatedCharacterRig {
   root: THREE.Group;
@@ -68,14 +68,15 @@ function enableShadows(obj: THREE.Object3D, cast = true, receive = true) {
 }
 
 /**
- * Composite 10-part articulated 3D character rig matching the 4 equal Zaka drivers
- * (Chipo, Rumbi, Sir Ncube, Baba Farai) with smooth arm/leg walk & cheer cycles.
+ * Composite 10-part articulated 3D character rig matching all 5 Zaka tracks
+ * (Anesu/Tadiwa Grade 7, Chipo, Rumbi, Sir Ncube, Baba Farai) with smooth arm/leg walk & cheer cycles.
  */
 export function createAnimatedCharacterRig(
   track: TrackId,
-  scale = 1.0
+  scale = 1.0,
+  primaryGender: AvatarGender = 'female'
 ): AnimatedCharacterRig {
-  const avatar = getTrackAvatar(track);
+  const avatar = getTrackAvatar(track, primaryGender);
   const root = new THREE.Group();
   root.scale.setScalar(scale);
 
@@ -109,7 +110,14 @@ export function createAnimatedCharacterRig(
   );
   const trouserMat = mat(
     new THREE.MeshStandardMaterial({
-      color: track === 'olevel' ? 0x1e293b : track === 'hustler' ? 0x18181b : 0x273449,
+      color:
+        track === 'primary'
+          ? 0x1e3a8a
+          : track === 'olevel'
+          ? 0x1e293b
+          : track === 'hustler'
+          ? 0x18181b
+          : 0x273449,
       roughness: 0.78,
     })
   );
@@ -169,7 +177,24 @@ export function createAnimatedCharacterRig(
   collar.position.set(0, 1.42, 0);
   bodyGroup.add(collar);
 
-  if (track === 'olevel') {
+  if (track === 'primary') {
+    const backpack = new THREE.Mesh(
+      geo(new THREE.BoxGeometry(0.34, 0.4, 0.16)),
+      mat(new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.6 }))
+    );
+    backpack.position.set(0, 1.15, -0.18);
+    const schoolTie = new THREE.Mesh(geo(new THREE.BoxGeometry(0.08, 0.3, 0.04)), headwearMat);
+    schoolTie.position.set(0, 1.18, 0.14);
+    bodyGroup.add(backpack, schoolTie);
+    if (isFemale) {
+      const pleatedSkirt = new THREE.Mesh(
+        geo(new THREE.CylinderGeometry(0.24, 0.34, 0.36, 10)),
+        trouserMat
+      );
+      pleatedSkirt.position.set(0, 0.78, 0);
+      bodyGroup.add(pleatedSkirt);
+    }
+  } else if (track === 'olevel') {
     const backpack = new THREE.Mesh(geo(new THREE.BoxGeometry(0.36, 0.44, 0.16)), accentMat);
     backpack.position.set(0, 1.16, -0.18);
     bodyGroup.add(backpack);
@@ -200,7 +225,31 @@ export function createAnimatedCharacterRig(
   const head = new THREE.Mesh(geo(new THREE.SphereGeometry(0.19, 14, 14)), skinMat);
   headGroup.add(head);
 
-  if (track === 'olevel') {
+  if (track === 'primary') {
+    const darkHairMat = mat(new THREE.MeshStandardMaterial({ color: 0x1a100c, roughness: 0.88 }));
+    if (isFemale) {
+      // Tadiwa (Girl): Braided crown + twin sky-blue hair ribbons
+      const hairCap = new THREE.Mesh(
+        geo(new THREE.SphereGeometry(0.198, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62)),
+        darkHairMat
+      );
+      hairCap.position.y = 0.02;
+      const ribbonGeo = geo(new THREE.BoxGeometry(0.1, 0.09, 0.08));
+      const ribL = new THREE.Mesh(ribbonGeo, outfitMat);
+      ribL.position.set(-0.18, 0.12, 0);
+      const ribR = new THREE.Mesh(ribbonGeo, outfitMat);
+      ribR.position.set(0.18, 0.12, 0);
+      headGroup.add(hairCap, ribL, ribR);
+    } else {
+      // Anesu (Boy): Crisp short tapered hair
+      const hair = new THREE.Mesh(
+        geo(new THREE.CylinderGeometry(0.185, 0.195, 0.09, 12)),
+        darkHairMat
+      );
+      hair.position.y = 0.13;
+      headGroup.add(hair);
+    }
+  } else if (track === 'olevel') {
     // Chipo: Twin braided hair puffs
     const hairCap = new THREE.Mesh(
       geo(new THREE.SphereGeometry(0.2, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62)),
@@ -509,7 +558,7 @@ export function createDistrictLandmarkCluster(
     signPost.position.set(-side * 0.8, 1.2, 0);
     root.add(signBoard, signPost);
   } else {
-    characterTrack = side < 0 ? 'olevel' : 'educator';
+    characterTrack = side < 0 ? 'primary' : 'educator';
     // Danda School Classroom Block with verandah pillars, terracotta roof, windows & flagpole
     const school = new THREE.Group();
     school.position.set(side * 3.4, 0, 0);
@@ -551,7 +600,7 @@ export function createDistrictLandmarkCluster(
 
     // School Signboard
     const signTex = makeSignTexture(
-      'DANDA SECONDARY',
+      side < 0 ? 'ZAKA PRIMARY HUB' : 'DANDA SECONDARY',
       'ZAKA DISTRICT SCHOOLS HUB',
       '#0F172A',
       '#38BDF8',
@@ -579,7 +628,7 @@ export function createDistrictLandmarkCluster(
   }
 
   // Animated 3D character standing/cheering beside every landmark!
-  const character = createAnimatedCharacterRig(characterTrack, 1.05);
+  const character = createAnimatedCharacterRig(characterTrack, 1.05, side < 0 ? 'female' : 'male');
   character.root.position.set(-side * 1.4, 0, kind === 'danda_school' ? 3.2 : 1.6);
   character.root.rotation.y = side > 0 ? -Math.PI * 0.55 : Math.PI * 0.55;
   root.add(character.root);

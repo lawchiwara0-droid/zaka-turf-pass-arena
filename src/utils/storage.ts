@@ -28,8 +28,11 @@ export const DEFAULT_PROGRESS: PlayerProgress = {
   unlockedStage: 1,
   passedGraduations: [],
   clearedStages: [],
+  grade7ClearedStages: [],
+  schoolTier: 'secondary',
   crewName: "St. Anthony's High",
   selectedTrack: 'olevel',
+  primaryGender: 'female',
   rigUpgrades: {
     engineLevel: 1,
     suspensionLevel: 1,
@@ -63,6 +66,11 @@ export function loadProgress(): PlayerProgress {
       unlockedStage: typeof parsed.unlockedStage === 'number' ? parsed.unlockedStage : 1,
       passedGraduations: Array.isArray(parsed.passedGraduations) ? parsed.passedGraduations : [],
       clearedStages: Array.isArray(parsed.clearedStages) ? parsed.clearedStages : [],
+      grade7ClearedStages: Array.isArray(parsed.grade7ClearedStages)
+        ? parsed.grade7ClearedStages
+        : [],
+      schoolTier: parsed.schoolTier === 'primary' ? 'primary' : 'secondary',
+      primaryGender: parsed.primaryGender === 'male' ? 'male' : 'female',
       rigUpgrades: {
         engineLevel: Math.min(3, Math.max(1, parsed.rigUpgrades?.engineLevel ?? 1)),
         suspensionLevel: Math.min(3, Math.max(1, parsed.rigUpgrades?.suspensionLevel ?? 1)),
@@ -171,6 +179,8 @@ export function buildWhatsAppVictoryFlex(params: {
   totalQuestions: number;
   bestStreak: number;
   duelWinnerText?: string;
+  isGrade7?: boolean;
+  grade7ClearedCount?: number;
 }): string {
   const rank = getRankTitle(params.totalRespect);
   const accuracy =
@@ -192,10 +202,33 @@ export function buildWhatsAppVictoryFlex(params: {
     ].join('\n');
   }
 
+  if (params.isGrade7) {
+    const g7Count = params.grade7ClearedCount ?? 0;
+    const passed = accuracy >= 50;
+    const headline =
+      passed && g7Count >= 5
+        ? `*GRADE 7 GRADUATED! UNITS 1–5 PASS!*`
+        : passed
+        ? `*GRADE 7 PROMOTION PASS (GRADE C / UNITS 1–5)!*`
+        : `*GRADE 7 TOLLGATE ATTEMPT — KEEP PUSHING!*`;
+
+    return [
+      headline,
+      `Game: *Zaka Pass Highway — Junior Scholar (Grade 7)*`,
+      `Scholar: *${heroLabel}*`,
+      `Primary School: *${params.crewName}*`,
+      `Tollgate: *${params.territoryName}* (${g7Count}/5 Grade 7 Gates)`,
+      `Score: *${params.correct}/${params.totalQuestions}* (${accuracy}%) · Best Streak: ${params.bestStreak}x`,
+      `Haul: +$${params.cashEarned} | +${params.repEarned} REP`,
+      `Rank: *${rank}* ($${params.totalBankroll} Bankroll · ${params.totalRespect} REP)`,
+      `Created by Lawson Chiwara · Zaka District Schools Hub`,
+    ].join('\n');
+  }
+
   return [
     `*STAGE CLEARED! RESPECT +*`,
     `Game: *Zaka Pass Highway — Zaka Turf & Pass Arena*`,
-    `Driver: *${heroLabel}* · Crew: *${params.crewName}*`,
+    `Driver: *${heroLabel}* · School/Crew: *${params.crewName}*`,
     `Breached: *${params.territoryName}* (${params.ownedCount}/8 Turfs Owned)`,
     `Score: *${params.correct}/${params.totalQuestions}* (${accuracy}%) · Best Streak: ${params.bestStreak}x`,
     `Haul: +$${params.cashEarned} | +${params.repEarned} REP`,

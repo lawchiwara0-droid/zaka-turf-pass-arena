@@ -821,4 +821,566 @@ export const BUILTIN_QUESTIONS: Question[] = [
     trapAutopsy:
       'Inclusion Trap: Decisions about water points, clinics, and school levies succeed best when mothers, fathers, youth, and elders hold equal voice.',
   },
+
+  // ==========================================
+  // TRACK 5: JUNIOR SCHOLAR (GRADE 7 ZIMSEC) — 44 QUESTIONS
+  // ==========================================
+  // --- GRADE 7 ENGLISH (11 Questions) ---
+  {
+    id: 'g7-eng-1',
+    track: 'primary',
+    territoryId: 'jerera',
+    subject: 'Grade 7 English · Spelling',
+    question: 'Choose the correctly spelt word to complete: "The Grade 7 class visited Great Zimbabwe for their ___."',
+    options: ['excursion', 'excurtion', 'excurshun', 'ekscursion'],
+    correctIndex: 0,
+    trapAutopsy:
+      'Spelling Trap: "Excursion" ends with "-sion", not "-tion" or "-shun". Sounding out "ex-cur-sion" helps remember the "s".',
+  },
+  {
+    id: 'g7-eng-2',
+    track: 'primary',
+    territoryId: 'danda',
+    subject: 'Grade 7 English · Spelling',
+    question: 'Which word is spelt CORRECTLY?',
+    options: ['acommodation', 'accommodation', 'accomodation', 'accommadation'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Double-Letter Trap: "Accommodation" has double C and double M ("cc" and "mm"). A classic ZIMSEC Grade 7 Paper 1 test!',
+  },
+  {
+    id: 'g7-eng-3',
+    track: 'primary',
+    territoryId: 'ndanga',
+    subject: 'Grade 7 English · Spelling',
+    question: 'Pick the correctly spelt word: "It is ___ to boil river water before drinking."',
+    options: ['neccessary', 'nesessary', 'necessary', 'necesary'],
+    correctIndex: 2,
+    trapAutopsy:
+      'Shirt Rule: "Necessary" has ONE collar (one C) and TWO sleeves (double S): ne-c-e-ss-ary.',
+  },
+  {
+    id: 'g7-eng-4',
+    track: 'primary',
+    territoryId: 'jerera',
+    subject: 'Grade 7 English · Tenses',
+    question: 'Choose the correct verb form: "Tadiwa ___ all her Grade 7 Maths homework before supper yesterday."',
+    options: ['finishes', 'finished', 'will finish', 'finishing'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Time-Marker Trap: The word "yesterday" signals Past Simple tense, so "finished" is required.',
+  },
+  {
+    id: 'g7-eng-5',
+    track: 'primary',
+    territoryId: 'danda',
+    subject: 'Grade 7 English · Tenses',
+    question: '"Every morning, Anesu and his sister ___ to Jerera Primary together."',
+    options: ['walks', 'walked', 'walk', 'walking'],
+    correctIndex: 2,
+    trapAutopsy:
+      'Subject-Verb Trap: "Anesu and his sister" is plural, and "every morning" shows a daily habit (Present Simple), so use "walk" without -s.',
+  },
+  {
+    id: 'g7-eng-6',
+    track: 'primary',
+    territoryId: 'st-anthonys',
+    subject: 'Grade 7 English · Tenses',
+    question: '"Look! The school bus ___ at the Ndanga turn-off right now."',
+    options: ['stops', 'is stopping', 'stopped', 'has stop'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Continuous Action Trap: "Look!" and "right now" tell us the action is happening at this exact moment—use Present Continuous ("is stopping").',
+  },
+  {
+    id: 'g7-eng-7',
+    track: 'primary',
+    territoryId: 'rudhanda',
+    subject: 'Grade 7 English · Opposites',
+    question: 'What is the opposite (antonym) of "generous" in: "Ambuya was generous with her ripe mangoes"?',
+    options: ['kind', 'stingy', 'cheerful', 'hungry'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Synonym vs Antonym Trap: "Kind" means the same as generous. The opposite of sharing freely is "stingy" (or mean).',
+  },
+  {
+    id: 'g7-eng-8',
+    track: 'primary',
+    territoryId: 'panganai',
+    subject: 'Grade 7 English · Opposites',
+    question: 'Choose the opposite of "ancient": "The elders showed us ancient rock paintings near Panganai."',
+    options: ['old', 'modern', 'broken', 'tall'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Meaning Trap: "Ancient" means very old from long ago; its exact opposite is "modern" (recent/new).',
+  },
+  {
+    id: 'g7-eng-9',
+    track: 'primary',
+    territoryId: 'chinorumba',
+    subject: 'Grade 7 English · Opposites',
+    question: 'What is the opposite of "ascend" when climbing Ndanga Hill?',
+    options: ['climb', 'rise', 'descend', 'jump'],
+    correctIndex: 2,
+    trapAutopsy:
+      'Word Pair Trap: "Ascend" means to go up; "descend" means to go down.',
+  },
+  {
+    id: 'g7-eng-10',
+    track: 'primary',
+    territoryId: 'bota-govo',
+    subject: 'Grade 7 English · Comprehension',
+    question:
+      'Read: "Although the morning sky was dark with clouds, Tadiwa packed her sunhat because she knew Zaka weather changes quickly." Why did she pack a sunhat?',
+    options: [
+      'She thought it would snow.',
+      'She knew the clouds could clear into hot sunshine later.',
+      'Her sunhat was an umbrella.',
+      'She forgot her jersey at home.',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Inference Trap: She anticipated sunny weather later in the day despite the cloudy morning.',
+  },
+  {
+    id: 'g7-eng-11',
+    track: 'primary',
+    territoryId: 'st-anthonys',
+    subject: 'Grade 7 English · Comprehension',
+    question:
+      'Read: "After winning the Zaka quiz trophy, Anesu thanked his team first before lifting the cup." What quality did Anesu show?',
+    options: ['selfishness', 'humility and teamwork', 'impatience', 'fear'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Character Trait Trap: Thanking teammates before celebrating yourself demonstrates humility and teamwork.',
+  },
+
+  // --- GRADE 7 MATHEMATICS (11 Questions) ---
+  {
+    id: 'g7-math-1',
+    track: 'primary',
+    territoryId: 'jerera',
+    subject: 'Grade 7 Maths · Fractions',
+    question: 'Simplify: 3/4 + 1/8',
+    options: ['4/12', '7/8', '4/8', '5/8'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Denominator Trap: Never add top and bottom directly (4/12)! Convert 3/4 to 6/8 first, then 6/8 + 1/8 = 7/8.',
+  },
+  {
+    id: 'g7-math-2',
+    track: 'primary',
+    territoryId: 'danda',
+    subject: 'Grade 7 Maths · Fractions',
+    question: 'There are 36 learners in Grade 7B at Danda Primary. 2/3 of them passed the practice test on the first try. How many learners passed?',
+    options: ['12', '18', '24', '27'],
+    correctIndex: 2,
+    trapAutopsy:
+      'Step-by-Step Trap: First find 1/3 of 36 (36 ÷ 3 = 12), then multiply by 2: 12 × 2 = 24 learners.',
+  },
+  {
+    id: 'g7-math-3',
+    track: 'primary',
+    territoryId: 'ndanga',
+    subject: 'Grade 7 Maths · Percentages',
+    question: 'Express the fraction 3/5 as a percentage.',
+    options: ['35%', '53%', '60%', '75%'],
+    correctIndex: 2,
+    trapAutopsy:
+      'Digit-Join Trap: 3/5 is not 35%! Multiply (3 ÷ 5) × 100% = 0.6 × 100% = 60%.',
+  },
+  {
+    id: 'g7-math-4',
+    track: 'primary',
+    territoryId: 'st-anthonys',
+    subject: 'Grade 7 Maths · Percentages',
+    question: 'A school satchel costs $20 at Jerera. During a back-to-school sale, there is a 25% discount. How much do you pay?',
+    options: ['$5', '$15', '$17.50', '$25'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Discount Subtraction Trap: 25% of $20 is $5 (that is the discount saved, not the final price). Subtract: $20 - $5 = $15.',
+  },
+  {
+    id: 'g7-math-5',
+    track: 'primary',
+    territoryId: 'rudhanda',
+    subject: 'Grade 7 Maths · Perimeter & Area',
+    question: 'A square school vegetable bed has side length 9 m. What is its perimeter?',
+    options: ['81 m', '18 m', '36 m', '27 m'],
+    correctIndex: 2,
+    trapAutopsy:
+      'Area vs Perimeter Trap: 9 × 9 = 81 m² is the AREA. Perimeter is the distance all around the 4 equal sides: 4 × 9 = 36 m.',
+  },
+  {
+    id: 'g7-math-6',
+    track: 'primary',
+    territoryId: 'panganai',
+    subject: 'Grade 7 Maths · Perimeter & Area',
+    question: 'A rectangular classroom floor at Panganai Primary is 12 m long and 8 m wide. What is its area?',
+    options: ['20 m²', '40 m²', '96 m²', '80 m²'],
+    correctIndex: 2,
+    trapAutopsy:
+      'Formula Trap: Area of a rectangle = Length × Width = 12 m × 8 m = 96 m². (40 m is the perimeter.)',
+  },
+  {
+    id: 'g7-math-7',
+    track: 'primary',
+    territoryId: 'chinorumba',
+    subject: 'Grade 7 Maths · Time',
+    question: 'Grade 7 lessons start at 07:30 and break time starts at 10:15. How long is the morning session?',
+    options: ['2 hours 15 minutes', '2 hours 45 minutes', '3 hours 15 minutes', '3 hours 45 minutes'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Base-60 Time Trap: From 07:30 to 09:30 is 2 hours. From 09:30 to 10:15 is 45 minutes (30 mins to 10:00 + 15 mins). Total = 2 h 45 min.',
+  },
+  {
+    id: 'g7-math-8',
+    track: 'primary',
+    territoryId: 'bota-govo',
+    subject: 'Grade 7 Maths · Time',
+    question: 'Convert 3:40 p.m. into 24-hour clock notation.',
+    options: ['03:40', '13:40', '15:40', '17:40'],
+    correctIndex: 2,
+    trapAutopsy:
+      '24-Hour Clock Rule: For afternoon ("p.m.") hours from 1:00 p.m. onward, add 12 to the hours: 3 + 12 = 15, giving 15:40.',
+  },
+  {
+    id: 'g7-math-9',
+    track: 'primary',
+    territoryId: 'jerera',
+    subject: 'Grade 7 Maths · Word Problems',
+    question: 'Anesu buys 4 exercise books at $0.75 each and pays with a $5 note. How much change should he get?',
+    options: ['$2.00', '$3.00', '$2.25', '$1.50'],
+    correctIndex: 0,
+    trapAutopsy:
+      'Two-Step Word Problem: 4 × $0.75 = $3.00 spent. Change = $5.00 - $3.00 = $2.00.',
+  },
+  {
+    id: 'g7-math-10',
+    track: 'primary',
+    territoryId: 'ndanga',
+    subject: 'Grade 7 Maths · Word Problems',
+    question: 'A farmer packs 144 eggs equally into crates holding 12 eggs each. How many full crates does she get?',
+    options: ['10', '11', '12', '14'],
+    correctIndex: 2,
+    trapAutopsy:
+      'Division Fact: 144 ÷ 12 = 12 crates (because 12 × 12 = 144).',
+  },
+  {
+    id: 'g7-math-11',
+    track: 'primary',
+    territoryId: 'bota-govo',
+    subject: 'Grade 7 Maths · Word Problems',
+    question: 'Tadiwa reads 18 pages every day for 5 days, and 10 pages on Saturday. How many pages did she read in total?',
+    options: ['90', '100', '80', '110'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Order of Operations: First multiply 18 × 5 = 90 pages, then add Saturday\'s 10 pages: 90 + 10 = 100 pages.',
+  },
+
+  // --- GRADE 7 GENERAL PAPER (11 Questions) ---
+  {
+    id: 'g7-gp-1',
+    track: 'primary',
+    territoryId: 'jerera',
+    subject: 'General Paper · National Symbols',
+    question: 'On the Zimbabwean national flag, what does the green stripe represent?',
+    options: [
+      'Minerals found underground',
+      'Vegetation and agriculture (farming)',
+      'Peace and unity',
+      'Blood shed during the liberation struggle',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Flag Colors Trap: Green = vegetation & agriculture; Yellow = minerals; Red = blood shed in the struggle; Black = black majority; White = peace.',
+  },
+  {
+    id: 'g7-gp-2',
+    track: 'primary',
+    territoryId: 'danda',
+    subject: 'General Paper · National Symbols',
+    question: 'Which stone carving found at Great Zimbabwe appears as Zimbabwe\'s national emblem on the flag and coat of arms?',
+    options: [
+      'The Zambezi Fish Eagle',
+      'The Soapstone Zimbabwe Bird',
+      'The Nyanga Crowned Crane',
+      'The Matobo Sable Antelope',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Heritage Fact: The Soapstone Zimbabwe Bird (Hungwe) carved at Great Zimbabwe is our iconic national emblem.',
+  },
+  {
+    id: 'g7-gp-3',
+    track: 'primary',
+    territoryId: 'ndanga',
+    subject: 'General Paper · National Symbols',
+    question: 'What is the title of Zimbabwe\'s National Anthem?',
+    options: [
+      'Ishe Komborera Africa',
+      'Simudzai Mureza wedu weZimbabwe',
+      'Nyika Yedu yeMasvingo',
+      'Zimbabwe Nyika Yakanaka',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Anthem Trap: "Simudzai Mureza wedu weZimbabwe" (English: "Blessed be the land of Zimbabwe") is our official National Anthem, adopted in 1994.',
+  },
+  {
+    id: 'g7-gp-4',
+    track: 'primary',
+    territoryId: 'st-anthonys',
+    subject: 'General Paper · Zimbabwe Civics',
+    question: 'Which local body maintains feeder roads, clinics, and water boreholes across Zaka District?',
+    options: [
+      'Zaka Rural District Council (RDC)',
+      'The Supreme Court',
+      'Air Zimbabwe',
+      'A school prefect team',
+    ],
+    correctIndex: 0,
+    trapAutopsy:
+      'Local Government Rule: Rural District Councils (like Zaka RDC) provide local community services including feeder roads, clinics, and water points.',
+  },
+  {
+    id: 'g7-gp-5',
+    track: 'primary',
+    territoryId: 'rudhanda',
+    subject: 'General Paper · Zimbabwe Civics',
+    question: 'In Zimbabwe, which branch of government makes and passes national laws (Acts)?',
+    options: ['The Police Service', 'Parliament', 'School Development Committees', 'Bus operators'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Civics Trap: Parliament (National Assembly & Senate) makes laws; the Executive carries them out; the Judiciary (courts) interprets laws.',
+  },
+  {
+    id: 'g7-gp-6',
+    track: 'primary',
+    territoryId: 'panganai',
+    subject: 'General Paper · Zimbabwe Civics',
+    question: 'Every child has the right to education. Which responsibility goes directly with that right?',
+    options: [
+      'Ignoring teachers and homework',
+      'Attending school regularly, respecting others, and caring for school books',
+      'Damaging classroom desks',
+      'Refusing to share school taps',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Rights & Responsibilities: Every right carries a matching duty—attending school, studying, and caring for shared school property.',
+  },
+  {
+    id: 'g7-gp-7',
+    track: 'primary',
+    territoryId: 'chinorumba',
+    subject: 'General Paper · Hygiene & Health',
+    question: 'Why should learners wash their hands with soap and clean running water after using the Blair toilet and before eating?',
+    options: [
+      'To cool their fingers down',
+      'To remove invisible germs that cause cholera, typhoid, and diarrhoea',
+      'To make soap finish faster',
+      'To stop nails from growing',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Hygiene Fact: Soap and clean running water break down germs and stop diarrhoeal diseases like cholera and typhoid from entering the body.',
+  },
+  {
+    id: 'g7-gp-8',
+    track: 'primary',
+    territoryId: 'bota-govo',
+    subject: 'General Paper · Hygiene & Health',
+    question: 'What is the correct home-made Salt and Sugar Solution (SSS) recipe taught in Zimbabwe for dehydration?',
+    options: [
+      '1 litre of clean boiled/safe water + 6 level teaspoons of sugar + half a level teaspoon of salt',
+      '1 cup of water + 6 spoons of salt',
+      '1 litre of river water + 2 spoons of cooking oil',
+      'Warm tea with 4 spoons of salt',
+    ],
+    correctIndex: 0,
+    trapAutopsy:
+      'Life-Saving Recipe Trap: Too much salt makes dehydration worse! Always use 1 litre safe water, 6 level teaspoons sugar, and only 1/2 level teaspoon salt.',
+  },
+  {
+    id: 'g7-gp-9',
+    track: 'primary',
+    territoryId: 'jerera',
+    subject: 'General Paper · Wildlife & Nature',
+    question: 'Which five animals are known as Zimbabwe\'s "Big Five" wildlife attractions?',
+    options: [
+      'Lion, Leopard, Elephant, Buffalo, Rhinoceros',
+      'Zebra, Giraffe, Hippo, Baboon, Hare',
+      'Lion, Cheetah, Zebra, Crocodile, Eagle',
+      'Elephant, Impala, Kudu, Warthog, Ostrich',
+    ],
+    correctIndex: 0,
+    trapAutopsy:
+      'Wildlife Trap: The "Big Five" are Lion, Leopard, Elephant, Cape Buffalo, and Rhinoceros (named historically by conservationists and safari trackers).',
+  },
+  {
+    id: 'g7-gp-10',
+    track: 'primary',
+    territoryId: 'ndanga',
+    subject: 'General Paper · Wildlife & Nature',
+    question: 'Why is the scaly pangolin strictly protected by Zimbabwe\'s wildlife laws?',
+    options: [
+      'It damages maize crops.',
+      'It is endangered due to illegal poaching and helps control ants and termites.',
+      'It lives in deep ocean water.',
+      'It is the fastest bird in Zaka.',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Conservation Rule: Pangolins are critically threatened by illegal trafficking. Protecting them preserves biodiversity and keeps termite populations balanced.',
+  },
+  {
+    id: 'g7-gp-11',
+    track: 'primary',
+    territoryId: 'chinorumba',
+    subject: 'General Paper · Wildlife & Nature',
+    question: 'Which major national park in western Zimbabwe is famous for massive elephant herds?',
+    options: ['Nyanga National Park', 'Hwange National Park', 'Chimanimani Park', 'Chinhoyi Caves'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Geography Fact: Hwange National Park in Matabeleland North is Zimbabwe\'s largest game reserve and home to one of Africa\'s largest elephant populations.',
+  },
+
+  // --- GRADE 7 CHISHONA (11 Questions) ---
+  {
+    id: 'g7-sho-1',
+    track: 'primary',
+    territoryId: 'jerera',
+    subject: 'ChiShona Grade 7 · Nyaudzosingwi',
+    question: 'Sarudza nyaudzosingwi yakakodzera: "Mvura yakanaya zvikuru, mbatya dzake ndokuti ___ kunyorova."',
+    options: ['tuzu', 'nyakata', 'ngwee', 'tande'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Nyaudzosingwi: "Nyakata" inoreva kunyorova zvakanyanya nemvura. "Ngwee" kuchena; "tuzu" kutarisa wakashama.',
+  },
+  {
+    id: 'g7-sho-2',
+    track: 'primary',
+    territoryId: 'danda',
+    subject: 'ChiShona Grade 7 · Nyaudzosingwi',
+    question: 'Pedzisa chirevo ichi: "Mudzidzisi paakapinda mukirasi, vana vese vakati ___ kunyarara."',
+    options: ['zii', 'dhii', 'kwindi', 'bha'],
+    correctIndex: 0,
+    trapAutopsy:
+      'Nyaudzosingwi: "Zii" (kana "nyarara zii") inoreva runyararo rwuzere pasina ruzha.',
+  },
+  {
+    id: 'g7-sho-3',
+    track: 'primary',
+    territoryId: 'ndanga',
+    subject: 'ChiShona Grade 7 · Nyaudzosingwi',
+    question: 'Sarudza nyaudzosingwi inoreva kupera simba kana kuneta zvikuru: "Anesu akasvika kumba akati ___ nokuneta."',
+    options: ['rukutu', 'tuzu', 'mhaa', 'svuu'],
+    correctIndex: 0,
+    trapAutopsy:
+      'Nyaudzosingwi: "Rukutu" inoratidza munhu aneta zvakanyanya kana apera simba.',
+  },
+  {
+    id: 'g7-sho-4',
+    track: 'primary',
+    territoryId: 'st-anthonys',
+    subject: 'ChiShona Grade 7 · Nyaudzosingwi',
+    question: 'Chii chinorehwa nenyaudzosingwi yokuti "mbuu"?',
+    options: ['kusviba zvikuru', 'kuchena zvikuru', 'kufamba uchimhanya', 'kudya nekukasika'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Nyaudzosingwi: "Mbuu" (kana "chena mbuu") inoreva kuchena kwakachena zvakakwana sehembe dzakachapwa zvakanaka.',
+  },
+  {
+    id: 'g7-sho-5',
+    track: 'primary',
+    territoryId: 'rudhanda',
+    subject: 'ChiShona Grade 7 · Tsumo',
+    question: 'Pedzisa tsumo iyi: "Chara chimwe ___"',
+    options: [
+      'hachitswanyi inda.',
+      'chinotema muti.',
+      'chinokura mangwana.',
+      'hachidyi sadza.',
+    ],
+    correctIndex: 0,
+    trapAutopsy:
+      'Tsumo yeGrade 7: "Chara chimwe hachitswanyi inda" inodzidzisa kukosha kwekubatana nekubatsirana pachikoro nemumusha.',
+  },
+  {
+    id: 'g7-sho-6',
+    track: 'primary',
+    territoryId: 'panganai',
+    subject: 'ChiShona Grade 7 · Tsumo',
+    question: 'Pedzisa tsumo iyi: "Kure kwegava ___"',
+    options: [
+      'ndokune mvura.',
+      'ndokusina mutsubvu.',
+      'ndokune sora.',
+      'ndokune vanhu.',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Tsumo: "Kure kwegava ndokusina mutsubvu" inoreva kuti munhu anoshanda nesimba kusvika paanoda zvaanoshuvira, zvisinei nekure.',
+  },
+  {
+    id: 'g7-sho-7',
+    track: 'primary',
+    territoryId: 'chinorumba',
+    subject: 'ChiShona Grade 7 · Tsumo',
+    question: 'Tsumo yokuti "Rume rimwe harikombi churu" inotidzidzisei?',
+    options: [
+      'Munhu mumwe haafaniri kutaura.',
+      'Basa guru rinoda kubatana kwevanhu vakawanda.',
+      'Zvuru zvinogara shumba.',
+      'Varume havadyi hwahwa.',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Zvinorehwa neTsumo: Munhu mumwe chete haagoni kukomba churu—kubatana (teamwork) kunoita kuti mabasa makuru abudirire.',
+  },
+  {
+    id: 'g7-sho-8',
+    track: 'primary',
+    territoryId: 'bota-govo',
+    subject: 'ChiShona Grade 7 · Tsumo',
+    question: 'Pedzisa tsumo iyi: "Chawawana batisisa, mudzimu ___"',
+    options: ['haupe kaviri.', 'unouya mangwana.', 'unoda nyama.', 'hauoneki.'],
+    correctIndex: 0,
+    trapAutopsy:
+      'Tsumo: "Chawawana batisisa, mudzimu haupe kaviri" inokurudzira kuchengetedza mikana nezvakanaka zvawawana.',
+  },
+  {
+    id: 'g7-sho-9',
+    track: 'primary',
+    territoryId: 'jerera',
+    subject: 'ChiShona Grade 7 · Uzhinji (Plurals)',
+    question: 'Ipa uzhinji hwezita rokuti "rwizi" (river):',
+    options: ['marwizi', 'nzizi', 'zvirwizi', 'varwizi'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Mupanda 11 -> 10 Trap: Mazita akaita sa"rwizi" (ru-izi) anoita "nzizi" muuzhinji, kwete "marwizi".',
+  },
+  {
+    id: 'g7-sho-10',
+    track: 'primary',
+    territoryId: 'danda',
+    subject: 'ChiShona Grade 7 · Uzhinji (Plurals)',
+    question: 'Uzhinji hwezita rokuti "badza" (hoe) ndihwo hupi?',
+    options: ['mabadza', 'mapadza', 'zvibadza', 'vabadza'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Shanduko yeB -> P: "Badza" muuzhinji rinoita "mapadza" (kwete mabadza). Saizvozvo "banga -> mapanga".',
+  },
+  {
+    id: 'g7-sho-11',
+    track: 'primary',
+    territoryId: 'bota-govo',
+    subject: 'ChiShona Grade 7 · Uzhinji (Plurals)',
+    question: 'Ipa uzhinji hwezita rokuti "mwana":',
+    options: ['vamwana', 'mamwana', 'vana', 'zvimwana'],
+    correctIndex: 2,
+    trapAutopsy:
+      'Mupanda 1 -> 2: "Mwana" (mu-ana) muuzhinji anova "vana" (va-ana).',
+  },
 ];

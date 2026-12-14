@@ -1,8 +1,42 @@
-import { AvatarProfile, CharacterTrack, Territory, TrackId } from '../types/game';
+import { AvatarGender, AvatarProfile, CharacterTrack, Territory, TrackId } from '../types/game';
 
 export const HERO_BACKDROP_IMG = '/src/assets/images/zaka_turf_hero_backdrop_1797117922215.jpg';
 
+export const PRIMARY_AVATARS: Record<AvatarGender, AvatarProfile> = {
+  male: {
+    name: 'Anesu',
+    gender: 'male',
+    roleLabel: 'Boy · Grade 7 Primary',
+    liveryName: 'Sky-Blue & Yellow Junior Rally Racer',
+    portrait: '/src/assets/images/char_anesu_grade7_1797249908897.jpg',
+    outfitColor: '#0EA5E9',
+    trimColor: '#FACC15',
+    badgeHex: '#38BDF8',
+    headwearColor: '#1E3A8A',
+  },
+  female: {
+    name: 'Tadiwa',
+    gender: 'female',
+    roleLabel: 'Girl · Grade 7 Primary',
+    liveryName: 'Sky-Blue & Yellow Junior Rally Racer',
+    portrait: '/src/assets/images/char_tadiwa_grade7_1797249909524.jpg',
+    outfitColor: '#0EA5E9',
+    trimColor: '#FACC15',
+    badgeHex: '#38BDF8',
+    headwearColor: '#1E3A8A',
+  },
+};
+
 export const CHARACTER_TRACKS: CharacterTrack[] = [
+  {
+    id: 'primary',
+    name: 'Junior Scholar (Grade 7 Primary)',
+    subtitle: 'Grade 7 · Anesu & Tadiwa',
+    focusAreas: 'Grade 7 English · Maths · General Paper · ChiShona',
+    accentHex: '#0EA5E9',
+    starterQuote: 'Score Grade C+ (Units 1–5) at every tollgate to graduate Grade 7!',
+    avatar: PRIMARY_AVATARS.female,
+  },
   {
     id: 'olevel',
     name: 'O-Level Learner',
@@ -81,8 +115,11 @@ export const CHARACTER_TRACKS: CharacterTrack[] = [
   },
 ];
 
-export function getTrackAvatar(trackId: TrackId): AvatarProfile {
-  const track = CHARACTER_TRACKS.find((t) => t.id === trackId) ?? CHARACTER_TRACKS[0];
+export function getTrackAvatar(trackId: TrackId, primaryGender: AvatarGender = 'female'): AvatarProfile {
+  if (trackId === 'primary') {
+    return PRIMARY_AVATARS[primaryGender];
+  }
+  const track = CHARACTER_TRACKS.find((t) => t.id === trackId) ?? CHARACTER_TRACKS[1];
   return track.avatar;
 }
 

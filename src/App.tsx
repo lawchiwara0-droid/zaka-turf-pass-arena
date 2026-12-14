@@ -21,12 +21,14 @@ import { ParentVaultModal } from './components/ParentVaultModal';
 import { SaveOrSpendHub, UpgradeKey } from './components/SaveOrSpendHub';
 import { TeacherQuestionDrawer } from './components/TeacherQuestionDrawer';
 import { TopHudBar } from './components/TopHudBar';
+import { ZakaSchoolSelector } from './components/ZakaSchoolSelector';
 import { ZakaTurfMap } from './components/ZakaTurfMap';
 import { HIGHWAY_STAGES, stageToTerritory } from './data/highwayStages';
+import { ZAKA_PRIMARY_SCHOOLS, ZAKA_SECONDARY_AND_WARD_CREWS } from './data/schools';
 import {
   CHARACTER_TRACKS,
   HERO_BACKDROP_IMG,
-  PRESET_CREWS,
+  PRIMARY_AVATARS,
   ZAKA_TERRITORIES,
   getNextRankInfo,
   getRankTitle,
@@ -111,7 +113,7 @@ export default function App() {
   const selectedTrackObj =
     CHARACTER_TRACKS.find((t) => t.id === progress.selectedTrack) ?? CHARACTER_TRACKS[0];
 
-  const selectedAvatar = getTrackAvatar(progress.selectedTrack);
+  const selectedAvatar = getTrackAvatar(progress.selectedTrack, progress.primaryGender);
   const rankTitle = getRankTitle(progress.respect);
   const nextRank = getNextRankInfo(progress.respect);
   const ownedCount = Object.keys(progress.ownedTerritories).length;
@@ -178,6 +180,12 @@ export default function App() {
         outcome.passed && !prev.clearedStages.includes(outcome.stage.stageNumber)
           ? [...prev.clearedStages, outcome.stage.stageNumber]
           : prev.clearedStages;
+      const nextGrade7Cleared =
+        outcome.passed &&
+        prev.selectedTrack === 'primary' &&
+        !prev.grade7ClearedStages.includes(outcome.stage.stageNumber)
+          ? [...prev.grade7ClearedStages, outcome.stage.stageNumber]
+          : prev.grade7ClearedStages;
 
       return {
         ...prev,
@@ -189,6 +197,7 @@ export default function App() {
           ? Math.min(5, Math.max(prev.unlockedStage, outcome.stage.stageNumber + 1))
           : prev.unlockedStage,
         clearedStages: nextCleared,
+        grade7ClearedStages: nextGrade7Cleared,
         missionsCompleted: prev.missionsCompleted + 1,
         totalCorrect: prev.totalCorrect + outcome.correct,
         totalAnswered: prev.totalAnswered + outcome.totalQuestions,
@@ -643,21 +652,36 @@ export default function App() {
                           </div>
                         )}
 
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-300">
-                            School or Ward Crew Tag
-                          </label>
-                          <input
-                            type="text"
-                            value={progress.crewName}
-                            maxLength={28}
-                            onChange={(e) =>
-                              setProgress((prev) => ({ ...prev, crewName: e.target.value }))
-                            }
-                            placeholder="e.g. St. Anthony's High"
-                            className="mt-1 w-full rounded-lg border border-white/15 bg-[#131823] px-3 py-2 text-sm text-[#F4F1EA] focus:border-amber-400 focus:outline-none"
-                          />
-                        </div>
+                        <ZakaSchoolSelector
+                          schoolTier={progress.schoolTier}
+                          crewName={progress.crewName}
+                          onChangeTier={(tier) =>
+                            setProgress((prev) => ({
+                              ...prev,
+                              schoolTier: tier,
+                              crewName:
+                                tier === 'primary' &&
+                                ZAKA_SECONDARY_AND_WARD_CREWS.includes(prev.crewName)
+                                  ? 'Jerera Primary'
+                                  : tier === 'secondary' &&
+                                    ZAKA_PRIMARY_SCHOOLS.includes(prev.crewName)
+                                  ? "St. Anthony's High"
+                                  : prev.crewName,
+                            }))
+                          }
+                          onSelectSchool={(name) =>
+                            setProgress((prev) => ({ ...prev, crewName: name }))
+                          }
+                        />
+
+                        {progress.selectedTrack === 'primary' && (
+                          <div className="rounded-lg border border-sky-400/35 bg-sky-500/10 px-3 py-2 text-xs text-sky-200 flex items-center justify-between">
+                            <span className="font-semibold">Grade 7 Graduation Progress</span>
+                            <span className="font-mono-num font-bold text-sky-300">
+                              {progress.grade7ClearedStages.length}/5 Gates
+                            </span>
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -781,22 +805,27 @@ export default function App() {
                   </div>
 
                   <div className="lg:col-span-5 rounded-xl border border-white/12 bg-[#0B0E14]/85 p-4 space-y-3">
-                    <div className="flex flex-wrap gap-1.5">
-                      {PRESET_CREWS.slice(0, 4).map((crew) => (
-                        <button
-                          key={crew}
-                          type="button"
-                          onClick={() => setProgress((prev) => ({ ...prev, crewName: crew }))}
-                          className={`rounded px-2 py-1 text-[11px] font-medium transition ${
-                            progress.crewName === crew
-                              ? 'bg-amber-500 text-black font-semibold'
-                              : 'bg-white/5 text-slate-300 hover:bg-white/10'
-                          }`}
-                        >
-                          {crew}
-                        </button>
-                      ))}
-                    </div>
+                    <ZakaSchoolSelector
+                      schoolTier={progress.schoolTier}
+                      crewName={progress.crewName}
+                      onChangeTier={(tier) =>
+                        setProgress((prev) => ({
+                          ...prev,
+                          schoolTier: tier,
+                          crewName:
+                            tier === 'primary' &&
+                            ZAKA_SECONDARY_AND_WARD_CREWS.includes(prev.crewName)
+                              ? 'Jerera Primary'
+                              : tier === 'secondary' &&
+                                ZAKA_PRIMARY_SCHOOLS.includes(prev.crewName)
+                              ? "St. Anthony's High"
+                              : prev.crewName,
+                        }))
+                      }
+                      onSelectSchool={(name) =>
+                        setProgress((prev) => ({ ...prev, crewName: name }))
+                      }
+                    />
 
                     <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
                       <span className="inline-flex items-center gap-1.5 text-xs text-slate-300">
@@ -831,35 +860,61 @@ export default function App() {
               </section>
             )}
 
-            {/* BALANCED 4-CHARACTER LINEUP (2 FEMALES & 2 MALES) */}
+            {/* 5-CHARACTER DISTRICT SQUAD (GRADE 7 PRIMARY TO ADULT) */}
             <section aria-labelledby="tracks-heading" className="space-y-3">
               <div>
                 <h2
                   id="tracks-heading"
                   className="font-display text-2xl font-bold tracking-wide text-[#F4F1EA] sm:text-3xl"
                 >
-                  Choose Your Driver &amp; Pickup Livery
+                  Choose Your Driver &amp; Vehicle Livery
                 </h2>
                 <p className="text-sm text-slate-400">
-                  4-character district squad (2 Female, 2 Male) — one tap equips your driver,
-                  custom double-cab livery, and curriculum questions.
+                  5 playable Zaka District tracks (Grade 7 Primary Rally Racer through O-Level, Youth
+                  Hustler, Educator &amp; Elder) — your chosen school name paints directly on the doors.
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
                 {CHARACTER_TRACKS.map((track) => {
                   const isActive = progress.selectedTrack === track.id;
-                  const driver = track.avatar;
+                  const isPrimaryTrack = track.id === 'primary';
+                  const driver = isPrimaryTrack
+                    ? PRIMARY_AVATARS[progress.primaryGender]
+                    : track.avatar;
 
                   return (
-                    <button
+                    <div
                       key={track.id}
-                      type="button"
+                      role="button"
+                      tabIndex={0}
                       onClick={() => {
                         soundEngine.playClick();
-                        setProgress((prev) => ({ ...prev, selectedTrack: track.id }));
+                        setProgress((prev) => {
+                          const switchingToPrimary =
+                            isPrimaryTrack &&
+                            prev.schoolTier !== 'primary' &&
+                            ZAKA_SECONDARY_AND_WARD_CREWS.includes(prev.crewName);
+                          return {
+                            ...prev,
+                            selectedTrack: track.id,
+                            ...(isPrimaryTrack ? { schoolTier: 'primary' as const } : {}),
+                            ...(switchingToPrimary ? { crewName: 'Jerera Primary' } : {}),
+                          };
+                        });
                       }}
-                      className={`group flex flex-col overflow-hidden rounded-xl border text-left transition duration-150 focus-visible:outline-2 focus-visible:outline-amber-400 ${
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          soundEngine.playClick();
+                          setProgress((prev) => ({
+                            ...prev,
+                            selectedTrack: track.id,
+                            ...(isPrimaryTrack ? { schoolTier: 'primary' as const } : {}),
+                          }));
+                        }
+                      }}
+                      className={`group flex cursor-pointer flex-col overflow-hidden rounded-xl border text-left transition duration-150 focus-visible:outline-2 focus-visible:outline-amber-400 ${
                         isActive
                           ? 'border-amber-400 bg-[#182032] shadow-lg shadow-amber-500/15'
                           : 'border-white/10 bg-[#131823] hover:border-white/30'
@@ -899,14 +954,59 @@ export default function App() {
                             style={{ color: track.accentHex }}
                             className="text-xs font-bold uppercase tracking-wider"
                           >
-                            {driver.roleLabel}
+                            {isPrimaryTrack ? 'Grade 7 · Junior Scholar' : driver.roleLabel}
                           </div>
                           <h3 className="mt-0.5 font-display text-2xl font-bold tracking-wide text-[#F4F1EA]">
-                            {driver.name}
+                            {isPrimaryTrack ? `${driver.name} (Grade 7)` : driver.name}
                           </h3>
                           <p className="mt-1 text-xs leading-relaxed text-slate-300">
                             {track.focusAreas}
                           </p>
+
+                          {isPrimaryTrack && (
+                            <div className="mt-2.5 grid grid-cols-2 gap-1 rounded-lg bg-[#0B0E14] p-1 border border-white/10">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  soundEngine.playClick();
+                                  setProgress((prev) => ({
+                                    ...prev,
+                                    selectedTrack: 'primary',
+                                    primaryGender: 'female',
+                                    schoolTier: 'primary',
+                                  }));
+                                }}
+                                className={`rounded px-2 py-1 text-[11px] font-bold transition ${
+                                  progress.primaryGender === 'female'
+                                    ? 'bg-sky-500 text-black'
+                                    : 'text-slate-300 hover:text-white'
+                                }`}
+                              >
+                                Tadiwa (Girl)
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  soundEngine.playClick();
+                                  setProgress((prev) => ({
+                                    ...prev,
+                                    selectedTrack: 'primary',
+                                    primaryGender: 'male',
+                                    schoolTier: 'primary',
+                                  }));
+                                }}
+                                className={`rounded px-2 py-1 text-[11px] font-bold transition ${
+                                  progress.primaryGender === 'male'
+                                    ? 'bg-sky-500 text-black'
+                                    : 'text-slate-300 hover:text-white'
+                                }`}
+                              >
+                                Anesu (Boy)
+                              </button>
+                            </div>
+                          )}
                         </div>
 
                         <div
@@ -919,7 +1019,7 @@ export default function App() {
                           {isActive ? 'Selected Driver' : `Drive as ${driver.name}`}
                         </div>
                       </div>
-                    </button>
+                    </div>
                   );
                 })}
               </div>
@@ -957,6 +1057,8 @@ export default function App() {
             stage={selectedStage}
             hasNextStage={selectedStage.stageNumber < 5}
             selectedTrack={progress.selectedTrack}
+            primaryGender={progress.primaryGender}
+            grade7ClearedCount={progress.grade7ClearedStages.length}
             rigUpgrades={progress.rigUpgrades}
             crewName={progress.crewName}
             totalBankroll={progress.bankroll}
@@ -988,6 +1090,7 @@ export default function App() {
             mode={playMode}
             territory={activeTerritory}
             timedMode={timedMode}
+            primaryGender={progress.primaryGender}
             soloQuestions={soloQuestions}
             duelQuestionsP1={duelQuestionsP1}
             duelQuestionsP2={duelQuestionsP2}
@@ -1014,6 +1117,8 @@ export default function App() {
             crewName={progress.crewName}
             selectedTrackName={selectedTrackObj.name}
             selectedAvatarName={selectedAvatar.name}
+            isGrade7={progress.selectedTrack === 'primary'}
+            grade7ClearedCount={progress.grade7ClearedStages.length}
             totalBankroll={progress.bankroll}
             totalRespect={progress.respect}
             ownedCount={ownedCount}
@@ -1073,6 +1178,7 @@ export default function App() {
         territory={selectedTerritory}
         defaultTrack={progress.selectedTrack}
         defaultCrew={progress.crewName}
+        primaryGender={progress.primaryGender}
         onClose={() => setDuelModalOpen(false)}
         onStartDuel={handleStartDuel}
       />
