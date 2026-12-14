@@ -1,0 +1,59 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies and build web app
+        run: |
+          npm install --legacy-peer-deps
+          npx vite build --base=./
+
+      - name: Configure Electron wrapper
+        shell: bash
+        run: |
+          npm install --save-dev electron@31 electron-builder@24 --legacy-peer-deps
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            pkg.main = "electron-main.cjs";
+            pkg.build = {
+              appId: "zw.zaka.turfarena",
+              productName: "Zaka Turf and Pass Arena",
+              files: ["dist/**/*", "electron-main.cjs", "package.json"],
+              win: { target: "portable" }
+            };
+            fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2));
+            fs.writeFileSync("electron-main.cjs", `
+              const { app, BrowserWindow } = require("electron");
+              const path = require("path");
+              app.whenReady().then(() => {
+                const win = new BrowserWindow({ width: 1280, height: 800, autoHideMenuBar: true });
+                win.loadFile(path.join(__dirname, "dist", "index.html"));
+              });
+              app.on("window-all-closed", () => app.quit());
+            `);
+          '
+
+      - name: Build Portable Windows EXE
+        run: npx electron-builder --win portable
+
+      - name: Upload Windows EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: Zaka-Turf-Arena-Windows-EXE
+          path: dist/*.exe
