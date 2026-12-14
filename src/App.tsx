@@ -21,10 +21,12 @@ import { ArenaPlayView, DuelRunSummary, SoloRunSummary } from './components/Aren
 import { DuelSetupConfig, DuelSetupModal } from './components/DuelSetupModal';
 import { HighwayRunner3D, StageBreachOutcome } from './components/HighwayRunner3D';
 import { MissionOutcomeView } from './components/MissionOutcomeView';
+import { OfflineDownloadModal } from './components/OfflineDownloadModal';
 import { ParentVaultModal } from './components/ParentVaultModal';
 import { SaveOrSpendHub, UpgradeKey } from './components/SaveOrSpendHub';
 import { SideHustleModal, SideHustleResolution } from './components/SideHustleModal';
 import { TeacherQuestionDrawer } from './components/TeacherQuestionDrawer';
+import { TitleSplashScreen } from './components/TitleSplashScreen';
 import { TopHudBar } from './components/TopHudBar';
 import { ZakaSchoolSelector } from './components/ZakaSchoolSelector';
 import { ZakaTurfMap } from './components/ZakaTurfMap';
@@ -44,6 +46,7 @@ import {
   getTrackAvatar,
 } from './data/territories';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
+import { usePWAInstall } from './hooks/usePWAInstall';
 import {
   ActiveMissionMeta,
   DuelPlayerState,
@@ -79,7 +82,7 @@ export default function App() {
     Math.min(8, Math.max(1, loadProgress().unlockedStage))
   );
   const [viewMode, setViewMode] = useState<ViewMode>('highway');
-  const [screen, setScreen] = useState<GameScreen>('LOBBY');
+  const [screen, setScreen] = useState<GameScreen>('TITLE');
   const [playMode, setPlayMode] = useState<PlayMode>('solo');
   const [timedMode, setTimedMode] = useState<boolean>(true);
 
@@ -87,6 +90,7 @@ export default function App() {
   const [duelModalOpen, setDuelModalOpen] = useState<boolean>(false);
   const [vaultOpen, setVaultOpen] = useState<boolean>(false);
   const [sideHustleModalOpen, setSideHustleModalOpen] = useState<boolean>(false);
+  const [offlineModalOpen, setOfflineModalOpen] = useState<boolean>(false);
   const [vaultTierId, setVaultTierId] = useState<string | undefined>(undefined);
   const [confirmReset, setConfirmReset] = useState<boolean>(false);
 
@@ -118,6 +122,7 @@ export default function App() {
   const [otaStatusNote, setOtaStatusNote] = useState<string | null>(null);
 
   const isOnline = useOnlineStatus();
+  const pwaInstall = usePWAInstall();
 
   useEffect(() => {
     soundEngine.setMuted(progress.muted);
@@ -659,27 +664,59 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#0B0E14] text-[#F4F1EA]">
-      <TopHudBar
-        bankroll={progress.bankroll}
-        respect={progress.respect}
-        wantedStars={progress.wantedStars}
-        muted={progress.muted}
-        otaChecking={otaChecking}
-        otaVersion={otaVersion}
-        hasOtaUpdate={Boolean(availableOtaPack)}
-        onCheckOtaUpdate={() => {
-          soundEngine.playClick();
-          void runOtaCheck(true);
-        }}
-        onToggleMute={handleToggleMute}
-        onGoHome={() => {
-          soundEngine.playClick();
-          setScreen('LOBBY');
-        }}
-        inActiveMatch={screen !== 'LOBBY'}
-      />
+      {screen === 'TITLE' ? (
+        <TitleSplashScreen
+          selectedTrack={progress.selectedTrack}
+          primaryGender={progress.primaryGender}
+          rigUpgrades={progress.rigUpgrades}
+          crewName={progress.crewName}
+          muted={progress.muted}
+          onEnterArena={() => {
+            soundEngine.unlock();
+            soundEngine.playMissionPassed();
+            setScreen('LOBBY');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onOpenOfflineDownload={() => {
+            soundEngine.unlock();
+            soundEngine.playClick();
+            setOfflineModalOpen(true);
+          }}
+          onToggleMute={handleToggleMute}
+        />
+      ) : (
+        <>
+          <TopHudBar
+            bankroll={progress.bankroll}
+            respect={progress.respect}
+            wantedStars={progress.wantedStars}
+            muted={progress.muted}
+            otaChecking={otaChecking}
+            otaVersion={otaVersion}
+            hasOtaUpdate={Boolean(availableOtaPack)}
+            pwaInstall={pwaInstall}
+            onCheckOtaUpdate={() => {
+              soundEngine.playClick();
+              void runOtaCheck(true);
+            }}
+            onOpenOfflineDownload={() => {
+              soundEngine.playClick();
+              setOfflineModalOpen(true);
+            }}
+            onToggleMute={handleToggleMute}
+            onGoHome={() => {
+              soundEngine.playClick();
+              setScreen('LOBBY');
+            }}
+            onReturnToTitle={() => {
+              soundEngine.playClick();
+              setScreen('TITLE');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            inActiveMatch={screen !== 'LOBBY'}
+          />
 
-      <main className="flex-1 mx-auto w-full max-w-7xl px-3 py-4 sm:px-6 sm:py-6 space-y-5">
+          <main className="flex-1 mx-auto w-full max-w-7xl px-3 py-4 sm:px-6 sm:py-6 space-y-5">
         {/* GOLD OTA QUESTION PACK UPDATE BANNER */}
         {availableOtaPack && (
           <div
@@ -1518,6 +1555,8 @@ export default function App() {
           </div>
         </div>
       </footer>
+        </>
+      )}
 
       {/* Teacher Custom Question Drawer */}
       <TeacherQuestionDrawer
@@ -1565,6 +1604,14 @@ export default function App() {
         wantedStars={progress.wantedStars}
         onClose={() => setSideHustleModalOpen(false)}
         onResolve={handleSideHustleResolve}
+      />
+
+      {/* Offline HTML / PWA / Native Installer Modal */}
+      <OfflineDownloadModal
+        isOpen={offlineModalOpen}
+        otaVersion={otaVersion}
+        pwaInstall={pwaInstall}
+        onClose={() => setOfflineModalOpen(false)}
       />
     </div>
   );

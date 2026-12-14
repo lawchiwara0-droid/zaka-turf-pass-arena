@@ -116,11 +116,21 @@ function parseOtaPack(raw: unknown): OtaQuestionPack | null {
 export function loadCachedOtaPack(): OtaQuestionPack | null {
   try {
     const raw = localStorage.getItem(OTA_CACHE_KEY);
-    if (!raw) return null;
-    return parseOtaPack(JSON.parse(raw));
+    if (raw) {
+      const parsed = parseOtaPack(JSON.parse(raw));
+      if (parsed) return parsed;
+    }
   } catch {
-    return null;
+    // Ignore localStorage access errors in restricted file:// contexts
   }
+  if (typeof window !== 'undefined') {
+    const embedded = (window as unknown as { __ZAKA_OFFLINE_PACK__?: unknown })
+      .__ZAKA_OFFLINE_PACK__;
+    if (embedded) {
+      return parseOtaPack(embedded);
+    }
+  }
+  return null;
 }
 
 export function saveCachedOtaPack(pack: OtaQuestionPack): void {

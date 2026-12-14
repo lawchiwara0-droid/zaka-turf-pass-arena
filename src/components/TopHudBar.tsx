@@ -1,6 +1,7 @@
 import React from 'react';
-import { RefreshCw, Star, Volume2, VolumeX } from 'lucide-react';
+import { Download, Home, RefreshCw, Star, Volume2, VolumeX } from 'lucide-react';
 import { getRankTitle } from '../data/territories';
+import { PWAInstallState } from '../hooks/usePWAInstall';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface TopHudBarProps {
@@ -11,9 +12,12 @@ interface TopHudBarProps {
   otaChecking: boolean;
   otaVersion: string;
   hasOtaUpdate: boolean;
+  pwaInstall?: PWAInstallState;
   onCheckOtaUpdate: () => void;
+  onOpenOfflineDownload: () => void;
   onToggleMute: () => void;
   onGoHome: () => void;
+  onReturnToTitle: () => void;
   inActiveMatch: boolean;
 }
 
@@ -25,9 +29,12 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
   otaChecking,
   otaVersion,
   hasOtaUpdate,
+  pwaInstall,
   onCheckOtaUpdate,
+  onOpenOfflineDownload,
   onToggleMute,
   onGoHome,
+  onReturnToTitle,
   inActiveMatch,
 }) => {
   const rankTitle = getRankTitle(respect);
@@ -106,8 +113,32 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
           </div>
         </div>
 
-        {/* Zone 3: OTA Update Content, PWA Install & Audio */}
+        {/* Zone 3: Home Title Screen, Download Offline App, OTA Update Questions, PWA Install & Audio */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onReturnToTitle}
+            title="Return to Title Screen"
+            aria-label="Home"
+            className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-[#131823] px-2.5 text-xs font-semibold text-slate-200 transition hover:border-amber-400/50 hover:bg-[#1C2333] hover:text-white whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-400"
+          >
+            <Home className="h-3.5 w-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">Home</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenOfflineDownload}
+            title="Download Offline App (HTML / Android / PC)"
+            aria-label="Download Offline App (HTML / Android / PC)"
+            className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg border border-emerald-400/60 bg-emerald-500/18 px-2.5 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/30 hover:text-white whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-emerald-400"
+          >
+            <Download className="h-3.5 w-3.5 text-emerald-300 shrink-0" aria-hidden="true" />
+            <span className="sm:hidden">Offline App</span>
+            <span className="hidden sm:inline xl:hidden">Download Offline App</span>
+            <span className="hidden xl:inline">📲 Download Offline App (HTML / Android / PC)</span>
+          </button>
+
           <button
             type="button"
             onClick={onCheckOtaUpdate}
@@ -130,12 +161,12 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
               }`}
               aria-hidden="true"
             />
-            <span className="ml-1.5 hidden sm:inline">
+            <span className="ml-1.5 hidden md:inline">
               {otaChecking ? 'Checking...' : 'Update Questions'}
             </span>
           </button>
 
-          <PWAInstallButton />
+          <PWAInstallButton pwaInstall={pwaInstall} />
 
           <button
             type="button"

@@ -1,0 +1,383 @@
+import React, { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { Download, Shield, Volume2, VolumeX } from 'lucide-react';
+import { HERO_BACKDROP_IMG } from '../data/territories';
+import {
+  createHighwayEnvironment,
+  createHighwayPickupTruck,
+} from '../three/highwayModels';
+import { AvatarGender, RigUpgrades, TrackId } from '../types/game';
+
+interface TitleSplashScreenProps {
+  selectedTrack: TrackId;
+  primaryGender: AvatarGender;
+  rigUpgrades: RigUpgrades;
+  crewName: string;
+  muted: boolean;
+  onEnterArena: () => void;
+  onOpenOfflineDownload: () => void;
+  onToggleMute: () => void;
+}
+
+function detectSoftwareWebGL(): { supported: boolean; isSoftware: boolean } {
+  const probe = document.createElement('canvas');
+  const gl =
+    (probe.getContext('webgl2') as WebGL2RenderingContext | null) ||
+    (probe.getContext('webgl') as WebGLRenderingContext | null);
+  if (!gl) return { supported: false, isSoftware: false };
+  const debugExt = gl.getExtension('WEBGL_debug_renderer_info');
+  const rendererName = debugExt
+    ? String(gl.getParameter(debugExt.UNMASKED_RENDERER_WEBGL) || '')
+    : String(gl.getParameter(gl.RENDERER) || '');
+  const isSoftware = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(rendererName);
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return { supported: true, isSoftware };
+}
+
+export const TitleSplashScreen: React.FC<TitleSplashScreenProps> = ({
+  selectedTrack,
+  primaryGender,
+  rigUpgrades,
+  crewName,
+  muted,
+  onEnterArena,
+  onOpenOfflineDownload,
+  onToggleMute,
+}) => {
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const [webglUnavailable, setWebglUnavailable] = useState<boolean>(false);
+
+  const propsRef = useRef({
+    selectedTrack,
+    primaryGender,
+    rigUpgrades,
+    crewName,
+  });
+  propsRef.current = {
+    selectedTrack,
+    primaryGender,
+    rigUpgrades,
+    crewName,
+  };
+
+  useEffect(() => {
+    const container = mountRef.current;
+    if (!container) return;
+
+    const { supported, isSoftware } = detectSoftwareWebGL();
+    if (!supported) {
+      setWebglUnavailable(true);
+      return;
+    }
+
+    const width = Math.max(320, container.clientWidth);
+    const height = Math.max(360, container.clientHeight);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: !isSoftware,
+      powerPreference: 'high-performance',
+    });
+    renderer.setPixelRatio(isSoftware ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(width, height);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.shadowMap.enabled = !isSoftware;
+    if (!isSoftware) {
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    }
+
+    renderer.domElement.style.display = 'block';
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    container.innerHTML = '';
+    container.appendChild(renderer.domElement);
+
+    const onLost = (e: Event) => {
+      e.preventDefault();
+      setWebglUnavailable(true);
+    };
+    const onRestored = () => setWebglUnavailable(false);
+    renderer.domElement.addEventListener('webglcontextlost', onLost);
+    renderer.domElement.addEventListener('webglcontextrestored', onRestored);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x47281b);
+    scene.fog = new THREE.FogExp2(0x47281b, 0.0074);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const envTarget = pmrem.fromScene(roomEnv, 0.04);
+    scene.environment = envTarget.texture;
+    roomEnv.dispose();
+    pmrem.dispose();
+
+    const hemi = new THREE.HemisphereLight(0xfed7aa, 0x452718, 0.92);
+    scene.add(hemi);
+
+    const sun = new THREE.DirectionalLight(0xffcb78, 2.5);
+    sun.position.set(22, 20, -48);
+    sun.castShadow = !isSoftware;
+    if (!isSoftware) {
+      sun.shadow.mapSize.set(1024, 1024);
+      sun.shadow.camera.near = 4;
+      sun.shadow.camera.far = 115;
+      const d = 28;
+      sun.shadow.camera.left = -d;
+      sun.shadow.camera.right = d;
+      sun.shadow.camera.top = d;
+      sun.shadow.camera.bottom = -d;
+      sun.shadow.bias = -0.0005;
+      sun.shadow.normalBias = 0.02;
+    }
+    scene.add(sun);
+
+    // Golden-hour horizon sun disc + halo
+    const sunDiscGeo = new THREE.CircleGeometry(18, 24);
+    const sunDiscMat = new THREE.MeshBasicMaterial({ color: 0xfdba74, fog: false });
+    const sunDisc = new THREE.Mesh(sunDiscGeo, sunDiscMat);
+    sunDisc.position.set(16, 18, -195);
+
+    const sunHaloGeo = new THREE.RingGeometry(18, 31, 28);
+    const sunHaloMat = new THREE.MeshBasicMaterial({
+      color: 0xf97316,
+      transparent: true,
+      opacity: 0.36,
+      fog: false,
+    });
+    const sunHalo = new THREE.Mesh(sunHaloGeo, sunHaloMat);
+    sunHalo.position.set(16, 18, -195.2);
+    scene.add(sunDisc, sunHalo);
+
+    const camera = new THREE.PerspectiveCamera(50, width / height, 0.25, 250);
+    camera.position.set(4.1, 2.25, 6.2);
+    camera.lookAt(0, 1.15, -3.5);
+
+    const env = createHighwayEnvironment(renderer.capabilities.getMaxAnisotropy());
+    scene.add(env.root);
+
+    const truckRig = createHighwayPickupTruck(
+      propsRef.current.selectedTrack,
+      propsRef.current.rigUpgrades,
+      propsRef.current.primaryGender,
+      propsRef.current.crewName
+    );
+    truckRig.root.position.set(0, 0, 0);
+    truckRig.root.rotation.y = -0.22;
+    scene.add(truckRig.root);
+
+    const handleResize = () => {
+      if (!container) return;
+      const w = Math.max(320, container.clientWidth);
+      const h = Math.max(360, container.clientHeight);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    };
+    const ro = new ResizeObserver(handleResize);
+    ro.observe(container);
+
+    const _camPos = new THREE.Vector3(4.1, 2.25, 6.2);
+    const _camLook = new THREE.Vector3(0, 1.15, -3.5);
+
+    let elapsed = 0;
+    let wheelAngle = 0;
+    let lastTime = performance.now();
+    let rafId = 0;
+    let swTimerId = 0;
+    let disposed = false;
+
+    const glCtx = renderer.getContext();
+    const isWebGL2 =
+      typeof WebGL2RenderingContext !== 'undefined' && glCtx instanceof WebGL2RenderingContext;
+
+    const afterDraw = (next: () => void) => {
+      if (disposed) return;
+      if (isSoftware && isWebGL2) {
+        const sync = glCtx.fenceSync(glCtx.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        glCtx.flush();
+        const check = () => {
+          if (disposed) {
+            if (sync) glCtx.deleteSync(sync);
+            return;
+          }
+          const st = sync ? glCtx.clientWaitSync(sync, 0, 0) : glCtx.ALREADY_SIGNALED;
+          if (st === glCtx.TIMEOUT_EXPIRED) {
+            swTimerId = window.setTimeout(check, 20);
+          } else {
+            if (sync) glCtx.deleteSync(sync);
+            swTimerId = window.setTimeout(next, 60);
+          }
+        };
+        swTimerId = window.setTimeout(check, 20);
+      } else if (isSoftware) {
+        swTimerId = window.setTimeout(next, 80);
+      } else {
+        rafId = window.requestAnimationFrame(next);
+      }
+    };
+
+    const tick = () => {
+      if (disposed) return;
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      elapsed += dt;
+
+      // Smooth sunset cruise/idle along the Zaka highway
+      const cruiseSpeed = 8.5;
+      const distDelta = cruiseSpeed * dt;
+      env.updateScroll(distDelta, elapsed);
+
+      // Subtle engine idle + suspension cruise ripple
+      truckRig.chassisGroup.position.y =
+        Math.sin(elapsed * 22) * 0.004 + Math.sin(elapsed * 2.1) * 0.015;
+      truckRig.chassisGroup.rotation.z = Math.sin(elapsed * 0.9) * 0.008;
+      truckRig.brakeMat.emissiveIntensity = 1.1 + Math.sin(elapsed * 2.5) * 0.25;
+
+      wheelAngle -= distDelta / 0.45;
+      for (const w of truckRig.wheels) {
+        w.rotation.x = wheelAngle;
+      }
+
+      truckRig.updateExhaust(dt, elapsed, cruiseSpeed, false);
+
+      // Slow cinematic hero orbit around the idling truck
+      _camPos.x = Math.sin(elapsed * 0.22) * 1.45 + 3.6;
+      _camPos.y = 2.15 + Math.sin(elapsed * 0.35) * 0.14;
+      _camPos.z = 5.9 + Math.cos(elapsed * 0.22) * 0.75;
+      camera.position.copy(_camPos);
+
+      _camLook.set(0, 1.15, -3.2);
+      camera.lookAt(_camLook);
+
+      renderer.render(scene, camera);
+      afterDraw(tick);
+    };
+
+    if (isSoftware) {
+      swTimerId = window.setTimeout(tick, 16);
+    } else {
+      rafId = window.requestAnimationFrame(tick);
+    }
+
+    return () => {
+      disposed = true;
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(swTimerId);
+      ro.disconnect();
+      renderer.domElement.removeEventListener('webglcontextlost', onLost);
+      renderer.domElement.removeEventListener('webglcontextrestored', onRestored);
+
+      env.dispose();
+      truckRig.dispose();
+      sunDiscGeo.dispose();
+      sunDiscMat.dispose();
+      sunHaloGeo.dispose();
+      sunHaloMat.dispose();
+      envTarget.dispose();
+      renderer.dispose();
+    };
+  }, []);
+
+  return (
+    <section
+      aria-label="Zaka Turf & Pass Arena Title Screen"
+      className="relative min-h-screen w-full overflow-hidden bg-[#0B0E14] text-[#F4F1EA] flex flex-col justify-between"
+    >
+      {/* Live 3D Sunset Highway & Double-Cab Pickup Background */}
+      <div className="absolute inset-0">
+        {webglUnavailable ? (
+          <img
+            src={HERO_BACKDROP_IMG}
+            alt="Zaka Pass Highway sunset vista"
+            referrerPolicy="no-referrer"
+            className="h-full w-full object-cover object-center opacity-70"
+          />
+        ) : (
+          <div ref={mountRef} className="h-full w-full" />
+        )}
+
+        {/* Sleek dark gradient overlay (no backdrop-blur over active WebGL canvas) */}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B0E14] via-[#0B0E14]/55 to-[#0B0E14]/75" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B0E14]/80 via-[#0B0E14]/35 to-[#0B0E14]/75" />
+      </div>
+
+      {/* Top Audio Toggle Strip */}
+      <div className="relative z-10 mx-auto flex w-full max-w-7xl items-center justify-between px-4 pt-4 sm:px-6 sm:pt-6">
+        <div className="text-xs font-bold uppercase tracking-[0.22em] text-amber-300/90">
+          Masvingo · Zaka District
+        </div>
+
+        <button
+          type="button"
+          onClick={onToggleMute}
+          aria-label={muted ? 'Unmute arcade sound effects' : 'Mute arcade sound effects'}
+          className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-white/15 bg-[#0B0E14]/85 px-3 text-xs font-semibold text-slate-200 transition hover:border-amber-400/50 hover:text-white whitespace-nowrap shrink-0"
+        >
+          {muted ? (
+            <VolumeX className="h-4 w-4 text-slate-400" aria-hidden="true" />
+          ) : (
+            <Volume2 className="h-4 w-4 text-amber-400" aria-hidden="true" />
+          )}
+          <span>{muted ? 'Audio Muted' : 'Audio Ready'}</span>
+        </button>
+      </div>
+
+      {/* Centered GTA-Style Emblem, Title & Launch Actions */}
+      <div className="relative z-10 mx-auto flex w-full max-w-4xl flex-col items-center justify-center px-4 py-8 text-center">
+        {/* GTA-Style Crest Emblem */}
+        <div className="mb-5 inline-flex items-center gap-2.5 rounded-xl border-2 border-amber-400/80 bg-[#0B0E14]/88 px-4 py-2 shadow-[0_0_28px_rgba(245,158,11,0.28)]">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-amber-400 to-amber-600 text-black shadow-inner">
+            <Shield className="h-5 w-5 fill-black/15 stroke-[2.4]" aria-hidden="true" />
+          </div>
+          <span className="font-display text-sm sm:text-base font-extrabold tracking-[0.18em] text-amber-300 uppercase">
+            Zaka Turf Edition
+          </span>
+        </div>
+
+        {/* Bold GTA-Style Title Lockup */}
+        <h1
+          className="font-display text-5xl sm:text-7xl lg:text-8xl font-extrabold uppercase tracking-wider text-[#F4F1EA] leading-[0.94]"
+          style={{
+            textShadow: '0 6px 26px rgba(0, 0, 0, 0.85), 0 0 38px rgba(245, 158, 11, 0.22)',
+          }}
+        >
+          ZAKA TURF <span className="text-amber-400">&amp;</span> PASS ARENA
+        </h1>
+
+        <p className="mt-4 max-w-2xl text-sm sm:text-lg font-medium tracking-wide text-slate-200 drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
+          Zaka District Schools Hub · Respect Is Earned. Passing Is Power.
+        </p>
+
+        {/* Primary & Secondary Launch Actions */}
+        <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3.5 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={onEnterArena}
+            className="inline-flex min-h-[56px] w-full sm:w-auto items-center justify-center gap-2.5 rounded-xl border border-amber-300 bg-gradient-to-r from-amber-400 via-amber-500 to-amber-400 px-8 py-3.5 text-base sm:text-lg font-extrabold tracking-wide text-black shadow-[0_0_32px_rgba(245,158,11,0.48)] transition hover:brightness-110 active:scale-[0.98] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-300"
+          >
+            <span>▶ ENTER ARENA</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenOfflineDownload}
+            className="inline-flex min-h-[56px] w-full sm:w-auto items-center justify-center gap-2.5 rounded-xl border border-emerald-400/65 bg-[#0B0E14]/90 px-6 py-3.5 text-sm sm:text-base font-bold text-emerald-200 shadow-lg transition hover:border-emerald-300 hover:bg-emerald-500/20 hover:text-white active:scale-[0.98] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-emerald-400"
+          >
+            <Download className="h-4 w-4 text-emerald-300 shrink-0" aria-hidden="true" />
+            <span>📲 Download Offline App</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Permanently Hardcoded Authorship Strip (No Edit Option) */}
+      <footer className="relative z-10 border-t border-white/10 bg-[#090C11]/90 py-4 px-4 text-center">
+        <p className="text-xs sm:text-sm font-semibold tracking-wide text-slate-200">
+          Created by Lawson Chiwara · Zaka District Schools Hub
+        </p>
+      </footer>
+    </section>
+  );
+};

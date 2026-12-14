@@ -25,6 +25,10 @@ class ArcadeSoundEngine {
     return this.ctx;
   }
 
+  public unlock() {
+    this.ensureContext();
+  }
+
   private playTone(
     freq: number,
     duration: number,

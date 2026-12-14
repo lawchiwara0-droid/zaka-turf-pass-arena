@@ -8,7 +8,14 @@ export type PlayMode = 'solo' | 'duel';
 
 export type ViewMode = 'highway' | 'menu';
 
-export type GameScreen = 'LOBBY' | 'HIGHWAY_RUN' | 'PLAYING' | 'DUEL_HANDOFF' | 'MISSION_END' | 'BUSTED';
+export type GameScreen =
+  | 'TITLE'
+  | 'LOBBY'
+  | 'HIGHWAY_RUN'
+  | 'PLAYING'
+  | 'DUEL_HANDOFF'
+  | 'MISSION_END'
+  | 'BUSTED';
 
 export interface AvatarProfile {
   name: string;
