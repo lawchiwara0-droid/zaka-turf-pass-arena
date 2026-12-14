@@ -33,7 +33,7 @@ jobs:
         run: |
           rm -f capacitor.config.ts capacitor.config.json
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 --legacy-peer-deps
-          npx cap init "Zaka Pass Highway" "zw.zaka.passhighway" --web-dir dist
+          echo '{"appId":"zw.zaka.passhighway","appName":"Zaka Pass Highway","webDir":"dist"}' > capacitor.config.json
           npx cap add android
           npx cap sync android
 
