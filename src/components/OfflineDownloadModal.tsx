@@ -25,8 +25,14 @@ interface OfflineDownloadModalProps {
   onClose: () => void;
 }
 
+const GITHUB_REPO_URL =
+  'https://github.com/lawchiwara0-droid/zaka-turf-pass-arena/';
 const GITHUB_RELEASES_URL =
-  'https://github.com/lawsonchiwara/zaka-turf-pass-arena/releases';
+  'https://github.com/lawchiwara0-droid/zaka-turf-pass-arena/releases';
+const GITHUB_APK_ACTIONS_URL =
+  'https://github.com/lawchiwara0-droid/zaka-turf-pass-arena/actions/workflows/build-apk.yml';
+const GITHUB_EXE_ACTIONS_URL =
+  'https://github.com/lawchiwara0-droid/zaka-turf-pass-arena/actions/workflows/build-exe.yml';
 
 export const OfflineDownloadModal: React.FC<OfflineDownloadModalProps> = ({
   isOpen,
@@ -228,16 +234,33 @@ export const OfflineDownloadModal: React.FC<OfflineDownloadModalProps> = ({
 
         {/* 3. Direct Android .APK & Windows .EXE Release Links */}
         <section className="space-y-2.5">
-          <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
-            3. Native Installers (GitHub Releases)
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              3. Native Installers (GitHub Releases &amp; Actions)
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
+              <a
+                href={GITHUB_REPO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-slate-300 hover:text-white underline underline-offset-2"
+              >
+                <span>GitHub Repo</span>
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+              <a
+                href={GITHUB_RELEASES_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-amber-300 hover:text-amber-200 underline underline-offset-2"
+              >
+                <span>All Releases (Fallback)</span>
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+            </div>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <a
-              href={GITHUB_RELEASES_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group flex flex-col justify-between rounded-xl border border-white/12 bg-[#0B0E14] p-3.5 transition hover:border-emerald-400/60 hover:bg-[#141B29]"
-            >
+            <div className="flex flex-col justify-between rounded-xl border border-white/12 bg-[#0B0E14] p-3.5 transition hover:border-emerald-400/60 hover:bg-[#141B29]">
               <div className="flex items-start gap-3">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-400/35">
                   <Smartphone className="h-5 w-5" aria-hidden="true" />
@@ -247,22 +270,33 @@ export const OfflineDownloadModal: React.FC<OfflineDownloadModalProps> = ({
                     Android Native (.APK)
                   </div>
                   <p className="text-[11px] text-slate-400 leading-snug">
-                    Installable Android APK package from GitHub Releases for phones &amp; tablets.
+                    Installable Android APK package from GitHub Releases or Actions for phones &amp; tablets.
                   </p>
                 </div>
               </div>
-              <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300 group-hover:text-emerald-200">
-                <span>Get Android .APK on GitHub</span>
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+                <a
+                  href={GITHUB_RELEASES_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-emerald-300 hover:text-emerald-200"
+                >
+                  <span>Releases (.APK)</span>
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+                <a
+                  href={GITHUB_APK_ACTIONS_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-slate-300 hover:text-white underline underline-offset-2"
+                >
+                  <span>Actions Build</span>
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
               </div>
-            </a>
+            </div>
 
-            <a
-              href={GITHUB_RELEASES_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group flex flex-col justify-between rounded-xl border border-white/12 bg-[#0B0E14] p-3.5 transition hover:border-sky-400/60 hover:bg-[#141B29]"
-            >
+            <div className="flex flex-col justify-between rounded-xl border border-white/12 bg-[#0B0E14] p-3.5 transition hover:border-sky-400/60 hover:bg-[#141B29]">
               <div className="flex items-start gap-3">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-500/15 text-sky-300 border border-sky-400/35">
                   <Laptop className="h-5 w-5" aria-hidden="true" />
@@ -276,11 +310,27 @@ export const OfflineDownloadModal: React.FC<OfflineDownloadModalProps> = ({
                   </p>
                 </div>
               </div>
-              <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-sky-300 group-hover:text-sky-200">
-                <span>Get Windows .EXE on GitHub</span>
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+                <a
+                  href={GITHUB_RELEASES_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-sky-300 hover:text-sky-200"
+                >
+                  <span>Releases (.EXE)</span>
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+                <a
+                  href={GITHUB_EXE_ACTIONS_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-slate-300 hover:text-white underline underline-offset-2"
+                >
+                  <span>Actions Build</span>
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
               </div>
-            </a>
+            </div>
           </div>
         </section>
       </div>

@@ -5,7 +5,7 @@ const OTA_CACHE_KEY = 'zaka_ota_question_pack_v1';
 
 // Primary remote OTA feed (GitHub raw) with automatic local public/questions.json fallback
 const DEFAULT_GITHUB_RAW_URL =
-  'https://raw.githubusercontent.com/lawsonchiwara/zaka-turf-pass-arena/main/public/questions.json';
+  'https://raw.githubusercontent.com/lawchiwara0-droid/zaka-turf-pass-arena/main/public/questions.json';
 
 export const OTA_REMOTE_URL =
   import.meta.env.VITE_OTA_QUESTIONS_URL || DEFAULT_GITHUB_RAW_URL;
@@ -187,13 +187,15 @@ export async function checkForOtaUpdate(currentVersion: string): Promise<OtaChec
     return { status: 'up_to_date', version: currentVersion };
   }
 
-  // 2) Fallback to bundled/hosted /questions.json
-  const localPack = await fetchPackWithTimeout(OTA_LOCAL_FALLBACK_URL, 3000);
-  if (localPack) {
-    if (compareSemver(localPack.version, currentVersion) > 0) {
-      return { status: 'update_available', pack: localPack, source: 'local' };
+  // 2) Fallback to bundled/hosted /questions.json (skip over file:// to avoid CORS errors)
+  if (typeof window !== 'undefined' && window.location.protocol !== 'file:') {
+    const localPack = await fetchPackWithTimeout(OTA_LOCAL_FALLBACK_URL, 3000);
+    if (localPack) {
+      if (compareSemver(localPack.version, currentVersion) > 0) {
+        return { status: 'update_available', pack: localPack, source: 'local' };
+      }
+      return { status: 'up_to_date', version: currentVersion };
     }
-    return { status: 'up_to_date', version: currentVersion };
   }
 
   return { status: 'offline' };

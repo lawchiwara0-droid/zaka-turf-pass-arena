@@ -113,23 +113,36 @@ export function saveProgress(progress: PlayerProgress): void {
 }
 
 export function loadCustomQuestions(): Question[] {
+  const isValidQuestion = (q: unknown): q is Question =>
+    Boolean(
+      q &&
+        typeof (q as Question).id === 'string' &&
+        typeof (q as Question).question === 'string' &&
+        Array.isArray((q as Question).options) &&
+        (q as Question).options.length === 4 &&
+        typeof (q as Question).correctIndex === 'number'
+    );
+
   try {
     const raw = localStorage.getItem(CUSTOM_QUESTIONS_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (q): q is Question =>
-        q &&
-        typeof q.id === 'string' &&
-        typeof q.question === 'string' &&
-        Array.isArray(q.options) &&
-        q.options.length === 4 &&
-        typeof q.correctIndex === 'number'
-    );
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.filter(isValidQuestion);
+      }
+    }
   } catch {
-    return [];
+    // Ignore localStorage access errors in restricted file:// contexts
   }
+
+  if (typeof window !== 'undefined') {
+    const embedded = (window as unknown as { __ZAKA_OFFLINE_CUSTOM_QUESTIONS__?: unknown })
+      .__ZAKA_OFFLINE_CUSTOM_QUESTIONS__;
+    if (Array.isArray(embedded)) {
+      return embedded.filter(isValidQuestion);
+    }
+  }
+  return [];
 }
 
 export function saveCustomQuestions(questions: Question[]): void {

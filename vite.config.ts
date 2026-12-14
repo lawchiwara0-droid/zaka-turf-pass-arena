@@ -2,8 +2,121 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {build, defineConfig, Plugin} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
+
+interface OfflineBundlePayload {
+  js: string;
+  css: string;
+}
+
+async function compileOffline3dBundle(rootDir: string): Promise<OfflineBundlePayload> {
+  const result = await build({
+    configFile: false,
+    root: rootDir,
+    publicDir: false,
+    logLevel: 'silent',
+    plugins: [react(), tailwindcss()],
+    resolve: {
+      alias: {
+        '@': path.resolve(rootDir, '.'),
+      },
+    },
+    build: {
+      write: false,
+      emptyOutDir: false,
+      minify: 'esbuild',
+      cssCodeSplit: false,
+      rollupOptions: {
+        input: path.resolve(rootDir, 'src/offlineEntry.tsx'),
+        output: {
+          format: 'iife',
+          name: 'ZakaOfflineApp',
+          inlineDynamicImports: true,
+          entryFileNames: 'offline.js',
+          assetFileNames: 'offline.[ext]',
+        },
+      },
+    },
+  });
+
+  const outputs = Array.isArray(result) ? result : [result];
+  let js = '';
+  const cssParts: string[] = [];
+
+  for (const out of outputs) {
+    if (!('output' in out)) continue;
+    for (const item of out.output) {
+      if (item.type === 'chunk' && item.isEntry) {
+        js = item.code;
+      } else if (item.type === 'asset' && item.fileName.endsWith('.css')) {
+        cssParts.push(typeof item.source === 'string' ? item.source : item.source.toString());
+      }
+    }
+  }
+
+  return {
+    js,
+    css: cssParts.join('\n'),
+  };
+}
+
+function zakaOfflineBundlePlugin(rootDir: string): Plugin {
+  let cachedBundle: OfflineBundlePayload | null = null;
+  let inflight: Promise<OfflineBundlePayload> | null = null;
+
+  const getBundle = async (): Promise<OfflineBundlePayload> => {
+    if (cachedBundle) return cachedBundle;
+    if (!inflight) {
+      inflight = compileOffline3dBundle(rootDir)
+        .then((bundle) => {
+          cachedBundle = bundle;
+          return bundle;
+        })
+        .finally(() => {
+          inflight = null;
+        });
+    }
+    return inflight;
+  };
+
+  return {
+    name: 'zaka-offline-3d-bundle',
+    configureServer(server) {
+      server.watcher.on('change', () => {
+        cachedBundle = null;
+      });
+      server.middlewares.use(async (req, res, next) => {
+        const cleanUrl = (req.url || '').split('?')[0];
+        if (!cleanUrl.endsWith('/offline-3d-bundle.json')) {
+          return next();
+        }
+        try {
+          const payload = await getBundle();
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-store');
+          res.end(JSON.stringify(payload));
+        } catch (err) {
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify({error: String(err)}));
+        }
+      });
+    },
+    async closeBundle(error?: Error) {
+      if (error) return;
+      const distDir = path.resolve(rootDir, 'dist');
+      if (!fs.existsSync(distDir)) return;
+      const payload = await compileOffline3dBundle(rootDir);
+      fs.writeFileSync(
+        path.join(distDir, 'offline-3d-bundle.json'),
+        JSON.stringify(payload),
+        'utf-8'
+      );
+    },
+  };
+}
 
 export default defineConfig(() => {
   return {
@@ -54,6 +167,7 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,json,woff,woff2}'],
+          globIgnores: ['**/offline-3d-bundle.json'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           runtimeCaching: [
             {
@@ -109,6 +223,7 @@ export default defineConfig(() => {
           }
         },
       },
+      zakaOfflineBundlePlugin(__dirname),
     ],
     resolve: {
       alias: {
