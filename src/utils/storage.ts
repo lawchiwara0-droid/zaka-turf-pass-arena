@@ -5,8 +5,22 @@ import { PlayerProgress, Question, TrackId } from '../types/game';
 const PROGRESS_KEY = 'zaka_turf_progress_v1';
 const CUSTOM_QUESTIONS_KEY = 'zaka_turf_custom_questions_v1';
 
+export function hashParentPin(pin: string): string {
+  // Lightweight offline deterministic hash for local 4-digit Parent PIN verification
+  let h = 2166136261;
+  const salted = `zaka_vault_${pin}_hub`;
+  for (let i = 0; i < salted.length; i++) {
+    h ^= salted.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16);
+}
+
+export const DEFAULT_PARENT_PIN = '0000';
+
 export const DEFAULT_PROGRESS: PlayerProgress = {
-  bankroll: 100,
+  bankroll: 120,
+  investedCoins: 0,
   respect: 0,
   wantedStars: 0,
   ownedTerritories: {},
@@ -16,6 +30,17 @@ export const DEFAULT_PROGRESS: PlayerProgress = {
   clearedStages: [],
   crewName: "St. Anthony's High",
   selectedTrack: 'olevel',
+  rigUpgrades: {
+    engineLevel: 1,
+    suspensionLevel: 1,
+    solarBoosterLevel: 1,
+  },
+  parentVault: {
+    pinHash: hashParentPin(DEFAULT_PARENT_PIN),
+    tvMinutesBanked: 0,
+    tvTimerSecondsLeft: 0,
+    logs: [],
+  },
   missionsCompleted: 0,
   totalCorrect: 0,
   totalAnswered: 0,
@@ -32,11 +57,29 @@ export function loadProgress(): PlayerProgress {
     return {
       ...DEFAULT_PROGRESS,
       ...rest,
+      investedCoins: typeof parsed.investedCoins === 'number' ? parsed.investedCoins : 0,
       ownedTerritories: parsed.ownedTerritories ?? {},
       unlockedZone: typeof parsed.unlockedZone === 'number' ? parsed.unlockedZone : 1,
       unlockedStage: typeof parsed.unlockedStage === 'number' ? parsed.unlockedStage : 1,
       passedGraduations: Array.isArray(parsed.passedGraduations) ? parsed.passedGraduations : [],
       clearedStages: Array.isArray(parsed.clearedStages) ? parsed.clearedStages : [],
+      rigUpgrades: {
+        engineLevel: Math.min(3, Math.max(1, parsed.rigUpgrades?.engineLevel ?? 1)),
+        suspensionLevel: Math.min(3, Math.max(1, parsed.rigUpgrades?.suspensionLevel ?? 1)),
+        solarBoosterLevel: Math.min(3, Math.max(1, parsed.rigUpgrades?.solarBoosterLevel ?? 1)),
+      },
+      parentVault: {
+        pinHash: parsed.parentVault?.pinHash || DEFAULT_PROGRESS.parentVault.pinHash,
+        tvMinutesBanked:
+          typeof parsed.parentVault?.tvMinutesBanked === 'number'
+            ? parsed.parentVault.tvMinutesBanked
+            : 0,
+        tvTimerSecondsLeft:
+          typeof parsed.parentVault?.tvTimerSecondsLeft === 'number'
+            ? parsed.parentVault.tvTimerSecondsLeft
+            : 0,
+        logs: Array.isArray(parsed.parentVault?.logs) ? parsed.parentVault.logs : [],
+      },
     };
   } catch {
     return DEFAULT_PROGRESS;

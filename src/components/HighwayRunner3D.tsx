@@ -25,7 +25,11 @@ import {
   PickupTruckRig,
   TollgateRig,
 } from '../three/highwayModels';
-import { Question, TrackId } from '../types/game';
+import {
+  AnimatedCharacterRig,
+  createAnimatedCharacterRig,
+} from '../three/zakaDistrictScenery';
+import { Question, RigUpgrades, TrackId } from '../types/game';
 import { soundEngine } from '../utils/soundEngine';
 import { buildWhatsAppVictoryFlex } from '../utils/storage';
 
@@ -65,6 +69,7 @@ interface HighwayRunner3DProps {
   stage: HighwayStage;
   hasNextStage: boolean;
   selectedTrack: TrackId;
+  rigUpgrades: RigUpgrades;
   crewName: string;
   totalBankroll: number;
   totalRespect: number;
@@ -99,6 +104,7 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
   stage,
   hasNextStage,
   selectedTrack,
+  rigUpgrades,
   crewName,
   totalBankroll,
   totalRespect,
@@ -141,6 +147,7 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
   const propsRef = useRef({
     stage,
     selectedTrack,
+    rigUpgrades,
     onCollectCash,
     onCollectRep,
     onHazardHit,
@@ -148,6 +155,7 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
   propsRef.current = {
     stage,
     selectedTrack,
+    rigUpgrades,
     onCollectCash,
     onCollectRep,
     onHazardHit,
@@ -188,6 +196,7 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
 
   const sceneRef = useRef<THREE.Scene | null>(null);
   const truckRigRef = useRef<PickupTruckRig | null>(null);
+  const heroCharRef = useRef<AnimatedCharacterRig | null>(null);
   const tollgateRigRef = useRef<TollgateRig | null>(null);
 
   const showToast = (text: string, tone: 'cash' | 'rep' | 'warn') => {
@@ -217,7 +226,7 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
     soundEngine.playNitroBoost();
   };
 
-  // Swap truck livery if user changes avatar while on garage/stage
+  // Swap truck livery or animated driver if user changes avatar or upgrades
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene) return;
@@ -225,11 +234,20 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
       scene.remove(truckRigRef.current.root);
       truckRigRef.current.dispose();
     }
-    const nextTruck = createHighwayPickupTruck(selectedTrack);
+    const nextTruck = createHighwayPickupTruck(selectedTrack, rigUpgrades);
     nextTruck.root.position.set(simRef.current.truckX, 0, 0);
     scene.add(nextTruck.root);
     truckRigRef.current = nextTruck;
-  }, [selectedTrack]);
+
+    if (heroCharRef.current) {
+      scene.remove(heroCharRef.current.root);
+      heroCharRef.current.dispose();
+    }
+    const nextHero = createAnimatedCharacterRig(selectedTrack, 1.05);
+    nextHero.root.visible = false;
+    scene.add(nextHero.root);
+    heroCharRef.current = nextHero;
+  }, [selectedTrack, rigUpgrades]);
 
   // Keyboard Controls: A/D/Left/Right lanes, W/Up/Space Nitro, 1-4 Tollgate Breach
   useEffect(() => {
@@ -310,10 +328,10 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
     renderer.domElement.addEventListener('webglcontextlost', onLost);
     renderer.domElement.addEventListener('webglcontextrestored', onRestored);
 
-    // Scene, Sunset Masvingo Atmosphere & Fog
+    // Scene, Warm Masvingo Golden-Hour Atmosphere & Horizon Fog
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x281916);
-    scene.fog = new THREE.FogExp2(0x281916, 0.0095);
+    scene.background = new THREE.Color(0x47281b);
+    scene.fog = new THREE.FogExp2(0x47281b, 0.0072);
     sceneRef.current = scene;
 
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -323,45 +341,63 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
     roomEnv.dispose();
     pmrem.dispose();
 
-    const hemi = new THREE.HemisphereLight(0xfdba74, 0x1f1713, 0.78);
+    const hemi = new THREE.HemisphereLight(0xfed7aa, 0x452718, 0.9);
     scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xffcb82, 2.3);
-    sun.position.set(22, 28, -45);
+    const sun = new THREE.DirectionalLight(0xffcb78, 2.45);
+    sun.position.set(24, 24, -48);
     sun.castShadow = !isSoftware;
     if (!isSoftware) {
       sun.shadow.mapSize.set(1024, 1024);
       sun.shadow.camera.near = 4;
-      sun.shadow.camera.far = 110;
-      const d = 28;
+      sun.shadow.camera.far = 115;
+      const d = 32;
       sun.shadow.camera.left = -d;
       sun.shadow.camera.right = d;
       sun.shadow.camera.top = d;
       sun.shadow.camera.bottom = -d;
       sun.shadow.bias = -0.0005;
+      sun.shadow.normalBias = 0.02;
     }
     scene.add(sun);
 
-    // Warm sunset sun disc at horizon (-Z)
-    const sunDiscGeo = new THREE.CircleGeometry(16, 24);
-    const sunDiscMat = new THREE.MeshBasicMaterial({ color: 0xf97316, fog: false });
+    // Warm golden-hour sun disc & soft atmospheric glow at horizon (-Z)
+    const sunDiscGeo = new THREE.CircleGeometry(17, 24);
+    const sunDiscMat = new THREE.MeshBasicMaterial({ color: 0xfdba74, fog: false });
     const sunDisc = new THREE.Mesh(sunDiscGeo, sunDiscMat);
-    sunDisc.position.set(18, 22, -195);
-    scene.add(sunDisc);
+    sunDisc.position.set(20, 21, -195);
+    const sunHaloGeo = new THREE.RingGeometry(17, 29, 28);
+    const sunHaloMat = new THREE.MeshBasicMaterial({
+      color: 0xf97316,
+      transparent: true,
+      opacity: 0.35,
+      fog: false,
+    });
+    const sunHalo = new THREE.Mesh(sunHaloGeo, sunHaloMat);
+    sunHalo.position.set(20, 21, -195.2);
+    scene.add(sunDisc, sunHalo);
 
     // Chase Camera
     const camera = new THREE.PerspectiveCamera(58, width / height, 0.25, 250);
     camera.position.set(0, 4.1, 8.6);
     camera.lookAt(0, 1.4, -14);
 
-    // Highway Environment
+    // Highway Environment (Red-earth roads, kopjes, maize, rondavels, Jerera market, Danda school)
     const env = createHighwayEnvironment(renderer.capabilities.getMaxAnisotropy());
     scene.add(env.root);
 
-    // Hero Pickup Truck
-    const truckRig = createHighwayPickupTruck(propsRef.current.selectedTrack);
+    // Hero Pickup Truck + Animated 3D Character standing beside rig at Tollgates
+    const truckRig = createHighwayPickupTruck(
+      propsRef.current.selectedTrack,
+      propsRef.current.rigUpgrades
+    );
     scene.add(truckRig.root);
     truckRigRef.current = truckRig;
+
+    const heroChar = createAnimatedCharacterRig(propsRef.current.selectedTrack, 1.05);
+    heroChar.root.visible = false;
+    scene.add(heroChar.root);
+    heroCharRef.current = heroChar;
 
     // Steel Graduation Tollgate (starts hidden far ahead until near stage end)
     const tollgate = createSteelTollgate(
@@ -488,18 +524,23 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
 
       const sim = simRef.current;
       const stg = propsRef.current.stage;
+      const upg = propsRef.current.rigUpgrades;
       const activeTruck = truckRigRef.current;
+      const activeHeroChar = heroCharRef.current;
 
       if (sim.invulnTimer > 0) sim.invulnTimer = Math.max(0, sim.invulnTimer - dt);
       if (sim.shakeTimer > 0) sim.shakeTimer = Math.max(0, sim.shakeTimer - dt);
 
-      // Smooth 3-lane lateral snap
+      // Smooth 3-lane lateral snap (boosted by Suspension Upgrade)
       const targetX = LANE_XS[sim.lane];
       sim.prevTruckX = sim.truckX;
-      sim.truckX = THREE.MathUtils.damp(sim.truckX, targetX, 15, dt);
+      const laneDamp = 15 + (upg.suspensionLevel - 1) * 4;
+      sim.truckX = THREE.MathUtils.damp(sim.truckX, targetX, laneDamp, dt);
       const latVel = (sim.truckX - sim.prevTruckX) / Math.max(0.001, dt);
 
-      // Speed & Phase Progression
+      // Speed & Phase Progression (boosted by Engine Upgrade)
+      const engineBoost = (upg.engineLevel - 1) * 4.5;
+      const nitroRechargeRate = 11 + (upg.engineLevel - 1) * 4;
       let distDelta = 0;
       let targetFov = 58;
       let braking = false;
@@ -509,17 +550,17 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
           sim.nitroTimer = Math.max(0, sim.nitroTimer - dt);
           if (sim.nitroTimer === 0) setNitroActive(false);
         } else {
-          sim.nitroCharge = Math.min(100, sim.nitroCharge + dt * 11);
+          sim.nitroCharge = Math.min(100, sim.nitroCharge + dt * nitroRechargeRate);
         }
 
         if (sim.slowTimer > 0) sim.slowTimer = Math.max(0, sim.slowTimer - dt);
 
         const targetSpeed =
           sim.nitroTimer > 0
-            ? stg.nitroSpeed
+            ? stg.nitroSpeed + engineBoost
             : sim.slowTimer > 0
-            ? stg.baseSpeed * 0.56
-            : stg.baseSpeed;
+            ? (stg.baseSpeed + engineBoost) * 0.56
+            : stg.baseSpeed + engineBoost;
         sim.speed = THREE.MathUtils.damp(sim.speed, targetSpeed, 6, dt);
         distDelta = sim.speed * dt;
         sim.distanceDriven += distDelta;
@@ -605,30 +646,33 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
           item.mesh.position.y = Math.sin(elapsed * 4 + item.z * 0.2) * 0.16;
         }
 
-        // Collision window around Z = 0
+        // Collision window around Z = 0 (Gold Coins & REP scaled by Solar Roof Booster)
+        const solarBonus = upg.solarBoosterLevel - 1;
         if (Math.abs(item.z) < 2.35 && Math.abs(sim.truckX - LANE_XS[item.lane]) < 1.85) {
           if (item.kind === 'cash') {
             item.active = false;
             item.mesh.visible = false;
-            sim.roadCash += 25;
+            const gained = 25 + solarBonus * 10;
+            sim.roadCash += gained;
             setRoadHaul({ cash: sim.roadCash, rep: sim.roadRep });
-            propsRef.current.onCollectCash(25);
+            propsRef.current.onCollectCash(gained);
             soundEngine.playCashPickup();
-            showToast('+$25 Cash Crate!', 'cash');
+            showToast(`+$${gained} Gold Coins!`, 'cash');
           } else if (item.kind === 'rep') {
             item.active = false;
             item.mesh.visible = false;
-            sim.roadRep += 20;
+            const repGain = 20 + solarBonus * 8;
+            sim.roadRep += repGain;
             sim.nitroCharge = Math.min(100, sim.nitroCharge + 35);
             setNitroCharge(Math.round(sim.nitroCharge));
             setRoadHaul({ cash: sim.roadCash, rep: sim.roadRep });
-            propsRef.current.onCollectRep(20);
+            propsRef.current.onCollectRep(repGain);
             soundEngine.playCashPickup();
-            showToast('+20 REP & Nitro!', 'rep');
+            showToast(`+${repGain} REP & Nitro!`, 'rep');
           } else if (sim.invulnTimer <= 0 && sim.phase === 'DRIVING') {
             item.active = false;
             item.mesh.visible = false;
-            sim.invulnTimer = 1.1;
+            sim.invulnTimer = 1.1 + (upg.suspensionLevel - 1) * 0.45;
             sim.slowTimer = 1.05;
             sim.shakeTimer = 0.45;
             soundEngine.playHazardHit();
@@ -716,6 +760,17 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
         activeTruck.updateExhaust(dt, elapsed, sim.speed, flamesOn);
       }
 
+      // Show animated 3D Hero Driver beside the pickup when stopped at Tollgate!
+      if (activeHeroChar) {
+        const showBeside = sim.phase === 'TOLLGATE_QUIZ' || sim.phase === 'GATE_LOCKED';
+        activeHeroChar.root.visible = showBeside;
+        if (showBeside) {
+          activeHeroChar.root.position.set(sim.truckX + 1.85, 0, -0.35);
+          activeHeroChar.root.rotation.y = 0.35;
+          activeHeroChar.updateAnimation(elapsed, sim.phase === 'TOLLGATE_QUIZ' ? 'idle' : 'cheer');
+        }
+      }
+
       // Locked Cinematic Chase Camera with Hazard Shake + Nitro Vibration & FOV Warp
       const nitroActiveNow = sim.nitroTimer > 0;
       const hazardShakeX = sim.shakeTimer > 0 ? Math.sin(elapsed * 65) * 0.35 * sim.shakeTimer : 0;
@@ -788,8 +843,14 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
         truckRigRef.current.dispose();
         truckRigRef.current = null;
       }
+      if (heroCharRef.current) {
+        heroCharRef.current.dispose();
+        heroCharRef.current = null;
+      }
       sunDiscGeo.dispose();
       sunDiscMat.dispose();
+      sunHaloGeo.dispose();
+      sunHaloMat.dispose();
       envTarget.dispose();
       renderer.dispose();
       sceneRef.current = null;
@@ -865,6 +926,9 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
   ) => {
     const passTarget = Math.ceil(breachQuestions.length / 2); // >= 50% (2/4)
     const passed = finalCorrect >= passTarget;
+    const solarBonusMult = 1 + (propsRef.current.rigUpgrades.solarBoosterLevel - 1) * 0.15;
+    const bonusBountyCash = passed ? Math.round(stage.bountyCash * solarBonusMult) : 0;
+    const bonusBountyRep = passed ? Math.round(stage.bountyRep * solarBonusMult) : 0;
 
     onStageComplete({
       stage,
@@ -873,8 +937,8 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
       totalQuestions: breachQuestions.length,
       roadCash: simRef.current.roadCash,
       roadRep: simRef.current.roadRep,
-      quizCash: finalQuizCash + (passed ? stage.bountyCash : 0),
-      quizRep: finalQuizRep + (passed ? stage.bountyRep : 0),
+      quizCash: finalQuizCash + bonusBountyCash,
+      quizRep: finalQuizRep + bonusBountyRep,
       bestStreak: finalBest,
       missedAutopsies: finalMissed,
     });

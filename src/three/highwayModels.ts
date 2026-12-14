@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { getTrackAvatar } from '../data/territories';
-import { TrackId } from '../types/game';
+import { RigUpgrades, TrackId } from '../types/game';
+import {
+  createDistrictLandmarkCluster,
+  DistrictLandmarkRig,
+  LandmarkKind,
+} from './zakaDistrictScenery';
 
 export const LANE_XS = [-4.2, 0, 4.2] as const;
 
@@ -77,7 +82,10 @@ function createBadgeTexture(label: string, bgHex: string, textHex: string): THRE
   return makeTex(c, 1, 1, 4);
 }
 
-export function createHighwayPickupTruck(track: TrackId): PickupTruckRig {
+export function createHighwayPickupTruck(
+  track: TrackId,
+  upgrades: RigUpgrades = { engineLevel: 1, suspensionLevel: 1, solarBoosterLevel: 1 }
+): PickupTruckRig {
   const avatar = getTrackAvatar(track);
   const root = new THREE.Group();
   const chassisGroup = new THREE.Group();
@@ -534,7 +542,7 @@ export function createHighwayPickupTruck(track: TrackId): PickupTruckRig {
   beaconR.position.set(0.32, 1.98, -0.35);
   chassisGroup.add(rackFrame, lightBarBase, beaconL, beaconR);
 
-  // Track-specific Rear Bed & Roof Cargo
+  // Track-specific Rear Bed & Roof Cargo + Purchased Rig Upgrades
   if (track === 'olevel') {
     const trunkMat = mat(new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.55 }));
     const trunk = new THREE.Mesh(geo(new THREE.BoxGeometry(1.26, 0.44, 0.95)), trunkMat);
@@ -561,6 +569,38 @@ export function createHighwayPickupTruck(track: TrackId): PickupTruckRig {
     const b2 = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.38, 0.3, 0.5, 10)), trimMat);
     b2.position.set(0.38, 0.98, 1.72);
     chassisGroup.add(b1, b2);
+  }
+
+  // Upgrade Level 2+ Visuals: Hood Turbo Scoop, Roof Spotlights, Solar Roof Array
+  if (upgrades.engineLevel >= 2) {
+    const scoop = new THREE.Mesh(geo(new THREE.BoxGeometry(0.56, 0.12, 0.52)), chromeMat);
+    scoop.position.set(0, 1.15, -1.48);
+    scoop.rotation.x = 0.14;
+    const snorkel = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.055, 0.06, 0.92, 8)), polymerMat);
+    snorkel.position.set(0.98, 1.46, -0.78);
+    chassisGroup.add(scoop, snorkel);
+  }
+  if (upgrades.suspensionLevel >= 2) {
+    const spotBar = new THREE.Mesh(geo(new THREE.BoxGeometry(1.38, 0.12, 0.16)), chromeMat);
+    spotBar.position.set(0, 1.98, -0.52);
+    const spotLensMat = mat(
+      new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfef08a, emissiveIntensity: 2.2 })
+    );
+    const spotGeo = geo(new THREE.CylinderGeometry(0.08, 0.08, 0.1, 10).rotateX(Math.PI / 2));
+    for (const sx of [-0.46, -0.16, 0.16, 0.46]) {
+      const lamp = new THREE.Mesh(spotGeo, spotLensMat);
+      lamp.position.set(sx, 1.98, -0.61);
+      chassisGroup.add(lamp);
+    }
+    chassisGroup.add(spotBar);
+  }
+  if (upgrades.solarBoosterLevel >= 2 && track !== 'hustler') {
+    const upgSolarMat = mat(
+      new THREE.MeshPhysicalMaterial({ color: 0x0c4a6e, roughness: 0.16, metalness: 0.88, clearcoat: 1 })
+    );
+    const upgSolar = new THREE.Mesh(geo(new THREE.BoxGeometry(1.34, 0.07, 0.9)), upgSolarMat);
+    upgSolar.position.set(0, 1.95, 0.16);
+    chassisGroup.add(upgSolar);
   }
 
   // ==========================================================
@@ -1106,73 +1146,167 @@ export function createHighwayEnvironment(maxAniso: number): HighwayEnvironmentRi
   road.receiveShadow = true;
   root.add(road);
 
-  // Red-ochre Masvingo Savanna Ground extending wide to horizon
-  const savannaMat = mat(new THREE.MeshStandardMaterial({ color: 0x3b2f21, roughness: 0.94 }));
-  const ground = new THREE.Mesh(geo(new THREE.PlaneGeometry(240, 280)), savannaMat);
+  // Red-ochre Masvingo Savanna & Farm Terrain Texture extending wide to horizon
+  const [gc, gctx] = makeCanvas(256, 256);
+  gctx.fillStyle = '#5c3420';
+  gctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 900; i++) {
+    const gx = (i * 73) % 256;
+    const gy = (i * 139) % 256;
+    gctx.fillStyle =
+      i % 5 === 0 ? 'rgba(94, 128, 56, 0.28)' : i % 2 === 0 ? 'rgba(155, 86, 48, 0.22)' : 'rgba(42, 22, 12, 0.22)';
+    gctx.fillRect(gx, gy, 5, 5);
+  }
+  const savannaTex = makeTex(gc, 24, 28, aniso);
+  disposables.push(savannaTex);
+
+  const savannaMat = mat(
+    new THREE.MeshStandardMaterial({ map: savannaTex, roughness: 0.95, metalness: 0.02 })
+  );
+  const ground = new THREE.Mesh(geo(new THREE.PlaneGeometry(260, 290)), savannaMat);
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(0, 0, -90);
   ground.receiveShadow = true;
   root.add(ground);
 
-  // Gravel road shoulders
-  const shoulderMat = mat(new THREE.MeshStandardMaterial({ color: 0x6b4b35, roughness: 0.92 }));
-  const shoulderGeo = geo(new THREE.PlaneGeometry(4.2, 260));
+  // Red-earth farm road shoulders meeting the tar highway
+  const shoulderMat = mat(
+    new THREE.MeshStandardMaterial({
+      color: 0x8b4a2b,
+      roughness: 0.92,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    })
+  );
+  const shoulderGeo = geo(new THREE.PlaneGeometry(4.4, 260));
   const shL = new THREE.Mesh(shoulderGeo, shoulderMat);
   shL.rotation.x = -Math.PI / 2;
-  shL.position.set(-9.1, 0.01, -90);
+  shL.position.set(-9.2, 0.012, -90);
+  shL.receiveShadow = true;
   const shR = new THREE.Mesh(shoulderGeo, shoulderMat);
   shR.rotation.x = -Math.PI / 2;
-  shR.position.set(9.1, 0.01, -90);
+  shR.position.set(9.2, 0.012, -90);
+  shR.receiveShadow = true;
   root.add(shL, shR);
 
-  // 2. Scrolling Roadside Props (Streetlamps, Acacia/Baobab Trees, Granite Kopjes)
-  const sceneryItems: { z: number; x: number; kind: 'lamp' | 'tree' | 'kopje'; side: number }[] = [];
+  // 2. Pooled Living Zaka Landmarks (Thatched Rondavels, Solar Homesteads, Maize Plots, Jerera Market, Danda School)
+  const landmarkKinds: LandmarkKind[] = [
+    'homestead',
+    'maize_plot',
+    'jerera_market',
+    'danda_school',
+    'homestead',
+    'maize_plot',
+    'jerera_market',
+    'danda_school',
+  ];
+  const landmarkSpan = 240;
+  const landmarks: { rig: DistrictLandmarkRig; z: number }[] = landmarkKinds.map((kind, i) => {
+    const side: -1 | 1 = i % 2 === 0 ? -1 : 1;
+    const z = 10 - i * (landmarkSpan / landmarkKinds.length);
+    const rig = createDistrictLandmarkCluster(kind, side);
+    rig.root.position.set(side * 20.5, 0, z);
+    root.add(rig.root);
+    return { rig, z };
+  });
+
+  // 3. Scrolling Roadside Props (Solar Streetlamps, Msasa & Baobab Trees, Balancing Granite Kopjes)
+  const sceneryItems: {
+    z: number;
+    x: number;
+    kind: 'lamp' | 'msasa' | 'baobab' | 'kopje';
+    side: number;
+  }[] = [];
   const totalSpan = 240;
   for (let i = 0; i < 12; i++) {
     const z = 25 - (i * totalSpan) / 12;
     sceneryItems.push({ z, x: -8.6, kind: 'lamp', side: -1 });
     sceneryItems.push({ z, x: 8.6, kind: 'lamp', side: 1 });
   }
-  for (let i = 0; i < 24; i++) {
-    const z = 25 - (i * totalSpan) / 24;
-    sceneryItems.push({ z, x: -16 - (i % 4) * 5, kind: 'tree', side: -1 });
-    sceneryItems.push({ z, x: 16 + ((i + 2) % 4) * 5, kind: 'tree', side: 1 });
+  for (let i = 0; i < 20; i++) {
+    const z = 25 - (i * totalSpan) / 20;
+    const isBaobab = i % 4 === 0;
+    sceneryItems.push({
+      z,
+      x: -14.5 - (i % 3) * 4.5,
+      kind: isBaobab ? 'baobab' : 'msasa',
+      side: -1,
+    });
+    sceneryItems.push({
+      z: z - 6,
+      x: 14.5 + ((i + 1) % 3) * 4.5,
+      kind: i % 4 === 2 ? 'baobab' : 'msasa',
+      side: 1,
+    });
   }
-  for (let i = 0; i < 10; i++) {
-    const z = 20 - (i * totalSpan) / 10;
-    sceneryItems.push({ z, x: -42 - (i % 3) * 10, kind: 'kopje', side: -1 });
-    sceneryItems.push({ z, x: 42 + ((i + 1) % 3) * 10, kind: 'kopje', side: 1 });
+  for (let i = 0; i < 14; i++) {
+    const z = 20 - (i * totalSpan) / 14;
+    sceneryItems.push({ z, x: -46 - (i % 3) * 11, kind: 'kopje', side: -1 });
+    sceneryItems.push({ z: z - 8, x: 46 + ((i + 1) % 3) * 11, kind: 'kopje', side: 1 });
   }
 
   const poleGeo = geo(new THREE.CylinderGeometry(0.11, 0.16, 5.6, 8));
   const bulbGeo = geo(new THREE.BoxGeometry(1.1, 0.22, 0.45));
-  const trunkGeo = geo(new THREE.CylinderGeometry(0.32, 0.55, 3.5, 7));
-  const canopyGeo = geo(new THREE.CylinderGeometry(2.8, 1.5, 1.4, 8));
+  const msasaTrunkGeo = geo(new THREE.CylinderGeometry(0.24, 0.42, 3.6, 7));
+  const msasaCanopyGeo = geo(new THREE.CylinderGeometry(3.3, 1.6, 1.25, 9));
+  const baobabTrunkGeo = geo(new THREE.CylinderGeometry(0.95, 1.45, 5.2, 10));
+  const baobabCanopyGeo = geo(new THREE.DodecahedronGeometry(2.6, 1));
   const kopjeGeo = geo(new THREE.DodecahedronGeometry(1, 1));
 
   const poleMat = mat(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.45 }));
   const bulbMat = mat(new THREE.MeshBasicMaterial({ color: 0xfde047 }));
-  const trunkMat = mat(new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 }));
-  const canopyMat = mat(new THREE.MeshStandardMaterial({ color: 0x2f5e28, roughness: 0.88 }));
-  const kopjeMat = mat(new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.9 }));
+  const msasaTrunkMat = mat(new THREE.MeshStandardMaterial({ color: 0x5c3c28, roughness: 0.92 }));
+  const msasaCanopyMat = mat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86 }));
+  const baobabTrunkMat = mat(new THREE.MeshStandardMaterial({ color: 0x7c5e4b, roughness: 0.94 }));
+  const baobabCanopyMat = mat(new THREE.MeshStandardMaterial({ color: 0x3f6b29, roughness: 0.88 }));
+  const kopjeMat = mat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }));
 
   const lamps = sceneryItems.filter((s) => s.kind === 'lamp');
-  const trees = sceneryItems.filter((s) => s.kind === 'tree');
+  const msasas = sceneryItems.filter((s) => s.kind === 'msasa');
+  const baobabs = sceneryItems.filter((s) => s.kind === 'baobab');
   const kopjes = sceneryItems.filter((s) => s.kind === 'kopje');
 
   const poleInst = new THREE.InstancedMesh(poleGeo, poleMat, lamps.length);
   const bulbInst = new THREE.InstancedMesh(bulbGeo, bulbMat, lamps.length);
-  const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, trees.length);
-  const canopyInst = new THREE.InstancedMesh(canopyGeo, canopyMat, trees.length);
+  const msasaTrunkInst = new THREE.InstancedMesh(msasaTrunkGeo, msasaTrunkMat, msasas.length);
+  const msasaCanopyInst = new THREE.InstancedMesh(msasaCanopyGeo, msasaCanopyMat, msasas.length);
+  const baobabTrunkInst = new THREE.InstancedMesh(baobabTrunkGeo, baobabTrunkMat, baobabs.length);
+  const baobabCanopyInst = new THREE.InstancedMesh(baobabCanopyGeo, baobabCanopyMat, baobabs.length);
   const kopjeInst = new THREE.InstancedMesh(kopjeGeo, kopjeMat, kopjes.length);
+
+  // Subtle natural color variation across Msasa foliage (emerald to golden-hour copper) & granite kopjes
+  const tmpColor = new THREE.Color();
+  msasas.forEach((_, i) => {
+    const palette = [0x2e6426, 0x3b762d, 0x627327, 0x855f23];
+    tmpColor.setHex(palette[i % palette.length]);
+    msasaCanopyInst.setColorAt(i, tmpColor);
+  });
+  if (msasaCanopyInst.instanceColor) msasaCanopyInst.instanceColor.needsUpdate = true;
+
+  kopjes.forEach((_, i) => {
+    const rockTones = [0x6b6159, 0x5c534c, 0x786c61, 0x524943];
+    tmpColor.setHex(rockTones[i % rockTones.length]);
+    kopjeInst.setColorAt(i, tmpColor);
+  });
+  if (kopjeInst.instanceColor) kopjeInst.instanceColor.needsUpdate = true;
 
   poleInst.frustumCulled = false;
   bulbInst.frustumCulled = false;
-  trunkInst.frustumCulled = false;
-  canopyInst.frustumCulled = false;
+  msasaTrunkInst.frustumCulled = false;
+  msasaCanopyInst.frustumCulled = false;
+  baobabTrunkInst.frustumCulled = false;
+  baobabCanopyInst.frustumCulled = false;
   kopjeInst.frustumCulled = false;
 
-  root.add(poleInst, bulbInst, trunkInst, canopyInst, kopjeInst);
+  root.add(
+    poleInst,
+    bulbInst,
+    msasaTrunkInst,
+    msasaCanopyInst,
+    baobabTrunkInst,
+    baobabCanopyInst,
+    kopjeInst
+  );
 
   const dummy = new THREE.Object3D();
   const syncInstances = () => {
@@ -1190,27 +1324,43 @@ export function createHighwayEnvironment(maxAniso: number): HighwayEnvironmentRi
     poleInst.instanceMatrix.needsUpdate = true;
     bulbInst.instanceMatrix.needsUpdate = true;
 
-    trees.forEach((t, i) => {
-      const s = 0.85 + (i % 4) * 0.16;
-      dummy.position.set(t.x, 1.75 * s, t.z);
+    msasas.forEach((t, i) => {
+      const s = 0.85 + (i % 4) * 0.14;
+      dummy.position.set(t.x, 1.8 * s, t.z);
       dummy.rotation.set(0, i * 0.7, 0);
       dummy.scale.set(s, s, s);
       dummy.updateMatrix();
-      trunkInst.setMatrixAt(i, dummy.matrix);
+      msasaTrunkInst.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(t.x, 3.8 * s, t.z);
+      dummy.position.set(t.x, 3.85 * s, t.z);
       dummy.scale.set(s * 1.15, s, s * 1.15);
       dummy.updateMatrix();
-      canopyInst.setMatrixAt(i, dummy.matrix);
+      msasaCanopyInst.setMatrixAt(i, dummy.matrix);
     });
-    trunkInst.instanceMatrix.needsUpdate = true;
-    canopyInst.instanceMatrix.needsUpdate = true;
+    msasaTrunkInst.instanceMatrix.needsUpdate = true;
+    msasaCanopyInst.instanceMatrix.needsUpdate = true;
+
+    baobabs.forEach((b, i) => {
+      const s = 0.9 + (i % 3) * 0.18;
+      dummy.position.set(b.x, 2.6 * s, b.z);
+      dummy.rotation.set(0, i * 1.2, 0);
+      dummy.scale.set(s, s, s);
+      dummy.updateMatrix();
+      baobabTrunkInst.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(b.x, 5.8 * s, b.z);
+      dummy.scale.set(s * 1.45, s * 0.72, s * 1.45);
+      dummy.updateMatrix();
+      baobabCanopyInst.setMatrixAt(i, dummy.matrix);
+    });
+    baobabTrunkInst.instanceMatrix.needsUpdate = true;
+    baobabCanopyInst.instanceMatrix.needsUpdate = true;
 
     kopjes.forEach((k, i) => {
-      const s = 6 + (i % 3) * 3.5;
-      dummy.position.set(k.x, s * 0.4, k.z);
-      dummy.rotation.set(0.1, i * 0.9, 0.05);
-      dummy.scale.set(s * 1.2, s * 0.85, s * 1.1);
+      const s = 6.5 + (i % 3) * 3.8;
+      dummy.position.set(k.x, s * 0.36, k.z);
+      dummy.rotation.set(0.12, i * 0.9, 0.06);
+      dummy.scale.set(s * 1.3, s * 0.85, s * 1.15);
       dummy.updateMatrix();
       kopjeInst.setMatrixAt(i, dummy.matrix);
     });
@@ -1221,9 +1371,21 @@ export function createHighwayEnvironment(maxAniso: number): HighwayEnvironmentRi
   return {
     root,
     roadTexture,
-    updateScroll: (distanceDelta: number) => {
+    updateScroll: (distanceDelta: number, totalElapsed: number) => {
       // Scroll tarmac markings cleanly toward +Z (toward chase camera)
       roadTexture.offset.y += (distanceDelta * 18) / 260;
+
+      // Animate & scroll roadside Zaka District landmarks
+      for (const lm of landmarks) {
+        if (distanceDelta > 0) {
+          lm.z += distanceDelta;
+          if (lm.z > 34) {
+            lm.z -= landmarkSpan;
+          }
+          lm.rig.root.position.z = lm.z;
+        }
+        lm.rig.update(totalElapsed);
+      }
 
       if (distanceDelta > 0) {
         for (const item of sceneryItems) {
@@ -1235,6 +1397,9 @@ export function createHighwayEnvironment(maxAniso: number): HighwayEnvironmentRi
         syncInstances();
       }
     },
-    dispose: () => disposables.forEach((d) => d.dispose()),
+    dispose: () => {
+      landmarks.forEach((lm) => lm.rig.dispose());
+      disposables.forEach((d) => d.dispose());
+    },
   };
 }

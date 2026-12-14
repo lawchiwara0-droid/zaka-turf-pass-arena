@@ -55,8 +55,32 @@ export interface Question {
   isCustom?: boolean;
 }
 
+export interface RigUpgrades {
+  engineLevel: number; // 1..3
+  suspensionLevel: number; // 1..3
+  solarBoosterLevel: number; // 1..3
+}
+
+export interface VaultRewardLog {
+  id: string;
+  timestamp: string;
+  driverName: string;
+  kind: 'tv_minutes' | 'rig_upgrade';
+  label: string;
+  coinCost: number;
+  minutesGranted?: number;
+}
+
+export interface ParentVaultState {
+  pinHash: string; // hashed 4-digit parent PIN (default "0000")
+  tvMinutesBanked: number;
+  tvTimerSecondsLeft: number;
+  logs: VaultRewardLog[];
+}
+
 export interface PlayerProgress {
-  bankroll: number;
+  bankroll: number; // Spendable Gold Coins ($)
+  investedCoins: number; // Total Gold Coins invested into rig & district
   respect: number;
   wantedStars: number;
   ownedTerritories: Record<string, string>; // territoryId -> crewName
@@ -66,6 +90,8 @@ export interface PlayerProgress {
   clearedStages: number[];
   crewName: string;
   selectedTrack: TrackId;
+  rigUpgrades: RigUpgrades;
+  parentVault: ParentVaultState;
   missionsCompleted: number;
   totalCorrect: number;
   totalAnswered: number;

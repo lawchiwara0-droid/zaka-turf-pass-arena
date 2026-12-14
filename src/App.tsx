@@ -9,6 +9,7 @@ import {
   Lock,
   Play,
   RotateCcw,
+  ShieldCheck,
   Swords,
   WifiOff,
 } from 'lucide-react';
@@ -16,6 +17,8 @@ import { ArenaPlayView, DuelRunSummary, SoloRunSummary } from './components/Aren
 import { DuelSetupConfig, DuelSetupModal } from './components/DuelSetupModal';
 import { HighwayRunner3D, StageBreachOutcome } from './components/HighwayRunner3D';
 import { MissionOutcomeView } from './components/MissionOutcomeView';
+import { ParentVaultModal } from './components/ParentVaultModal';
+import { SaveOrSpendHub, UpgradeKey } from './components/SaveOrSpendHub';
 import { TeacherQuestionDrawer } from './components/TeacherQuestionDrawer';
 import { TopHudBar } from './components/TopHudBar';
 import { ZakaTurfMap } from './components/ZakaTurfMap';
@@ -64,6 +67,8 @@ export default function App() {
 
   const [teacherOpen, setTeacherOpen] = useState<boolean>(false);
   const [duelModalOpen, setDuelModalOpen] = useState<boolean>(false);
+  const [vaultOpen, setVaultOpen] = useState<boolean>(false);
+  const [vaultTierId, setVaultTierId] = useState<string | undefined>(undefined);
   const [confirmReset, setConfirmReset] = useState<boolean>(false);
 
   // Active Highway Run state
@@ -336,6 +341,84 @@ export default function App() {
     setCustomQuestions((prev) => prev.filter((q) => q.id !== id));
   };
 
+  const handleBuyUpgrade = (key: UpgradeKey, cost: number, title: string) => {
+    setProgress((prev) => {
+      if (prev.bankroll < cost || prev.rigUpgrades[key] >= 3) return prev;
+      const nowLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return {
+        ...prev,
+        bankroll: prev.bankroll - cost,
+        investedCoins: prev.investedCoins + cost,
+        rigUpgrades: {
+          ...prev.rigUpgrades,
+          [key]: Math.min(3, prev.rigUpgrades[key] + 1),
+        },
+        parentVault: {
+          ...prev.parentVault,
+          logs: [
+            {
+              id: `log-${Date.now()}`,
+              timestamp: nowLabel,
+              driverName: selectedAvatar.name,
+              kind: 'rig_upgrade' as const,
+              label: title,
+              coinCost: cost,
+            },
+            ...prev.parentVault.logs,
+          ].slice(0, 20),
+        },
+      };
+    });
+  };
+
+  const handleRedeemTvMinutes = (minutes: number, coinCost: number, label: string) => {
+    setProgress((prev) => {
+      if (prev.bankroll < coinCost) return prev;
+      const nowLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return {
+        ...prev,
+        bankroll: prev.bankroll - coinCost,
+        parentVault: {
+          ...prev.parentVault,
+          tvMinutesBanked: prev.parentVault.tvMinutesBanked + minutes,
+          tvTimerSecondsLeft: prev.parentVault.tvTimerSecondsLeft + minutes * 60,
+          logs: [
+            {
+              id: `log-${Date.now()}`,
+              timestamp: nowLabel,
+              driverName: selectedAvatar.name,
+              kind: 'tv_minutes' as const,
+              label,
+              coinCost,
+              minutesGranted: minutes,
+            },
+            ...prev.parentVault.logs,
+          ].slice(0, 20),
+        },
+      };
+    });
+  };
+
+  const handleUpdateVaultTimer = (secondsLeft: number) => {
+    setProgress((prev) => ({
+      ...prev,
+      parentVault: {
+        ...prev.parentVault,
+        tvTimerSecondsLeft: Math.max(0, secondsLeft),
+      },
+    }));
+  };
+
+  const handleChangeParentPin = (newPinHash: string) => {
+    setProgress((prev) => ({
+      ...prev,
+      parentVault: {
+        ...prev.parentVault,
+        pinHash: newPinHash,
+      },
+    }));
+  };
+
   const handleResetProgress = () => {
     if (!confirmReset) {
       setConfirmReset(true);
@@ -435,6 +518,18 @@ export default function App() {
                     Offline
                   </span>
                 )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setVaultTierId(undefined);
+                    setVaultOpen(true);
+                  }}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-amber-400/45 bg-amber-500/12 px-3 py-1.5 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/22 whitespace-nowrap"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Parent Vault ({progress.parentVault.tvMinutesBanked}m)</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -830,6 +925,19 @@ export default function App() {
               </div>
             </section>
 
+            <SaveOrSpendHub
+              bankroll={progress.bankroll}
+              investedCoins={progress.investedCoins}
+              rigUpgrades={progress.rigUpgrades}
+              parentVault={progress.parentVault}
+              unlockedStage={progress.unlockedStage}
+              onBuyUpgrade={handleBuyUpgrade}
+              onOpenParentVault={(tierId) => {
+                setVaultTierId(tierId);
+                setVaultOpen(true);
+              }}
+            />
+
             {viewMode === 'menu' && (
               <ZakaTurfMap
                 selectedTerritoryId={selectedTerritoryId}
@@ -849,6 +957,7 @@ export default function App() {
             stage={selectedStage}
             hasNextStage={selectedStage.stageNumber < 5}
             selectedTrack={progress.selectedTrack}
+            rigUpgrades={progress.rigUpgrades}
             crewName={progress.crewName}
             totalBankroll={progress.bankroll}
             totalRespect={progress.respect}
@@ -966,6 +1075,19 @@ export default function App() {
         defaultCrew={progress.crewName}
         onClose={() => setDuelModalOpen(false)}
         onStartDuel={handleStartDuel}
+      />
+
+      {/* 4-Digit PIN-Protected Parent Screen-Time Reward Vault */}
+      <ParentVaultModal
+        isOpen={vaultOpen}
+        bankroll={progress.bankroll}
+        driverName={selectedAvatar.name}
+        parentVault={progress.parentVault}
+        preselectedTierId={vaultTierId}
+        onClose={() => setVaultOpen(false)}
+        onRedeemTvMinutes={handleRedeemTvMinutes}
+        onUpdateVaultTimer={handleUpdateVaultTimer}
+        onChangeParentPin={handleChangeParentPin}
       />
     </div>
   );
