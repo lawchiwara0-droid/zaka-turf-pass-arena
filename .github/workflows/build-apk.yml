@@ -24,9 +24,6 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install dependencies and build web app
         run: |
           npm install --legacy-peer-deps
@@ -35,8 +32,8 @@ jobs:
       - name: Add Capacitor Android platform
         run: |
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 --legacy-peer-deps
-          npx cap init "Zaka Pass Highway" "zw.zaka.passhighway" --web-dir dist
-          npx cap add android
+          npx cap init "Zaka Pass Highway" "zw.zaka.passhighway" --web-dir dist || true
+          npx cap add android || true
           npx cap sync android
 
       - name: Build Debug APK
