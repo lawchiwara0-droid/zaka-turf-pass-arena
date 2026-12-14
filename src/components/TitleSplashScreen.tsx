@@ -1,13 +1,27 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { Download, Shield, Volume2, VolumeX } from 'lucide-react';
+import {
+  CheckCircle2,
+  Download,
+  Loader2,
+  Shield,
+  Volume2,
+  VolumeX,
+  Zap,
+} from 'lucide-react';
 import { HERO_BACKDROP_IMG } from '../data/territories';
+import { PWAInstallState } from '../hooks/usePWAInstall';
 import {
   createHighwayEnvironment,
   createHighwayPickupTruck,
 } from '../three/highwayModels';
 import { AvatarGender, RigUpgrades, TrackId } from '../types/game';
+import {
+  OfflineExportResult,
+  exportStandaloneOfflineHtml,
+} from '../utils/offlineHtmlExporter';
+import { soundEngine } from '../utils/soundEngine';
 
 interface TitleSplashScreenProps {
   selectedTrack: TrackId;
@@ -15,6 +29,7 @@ interface TitleSplashScreenProps {
   rigUpgrades: RigUpgrades;
   crewName: string;
   muted: boolean;
+  pwaInstall: PWAInstallState;
   onEnterArena: () => void;
   onOpenOfflineDownload: () => void;
   onToggleMute: () => void;
@@ -41,12 +56,46 @@ export const TitleSplashScreen: React.FC<TitleSplashScreenProps> = ({
   rigUpgrades,
   crewName,
   muted,
+  pwaInstall,
   onEnterArena,
   onOpenOfflineDownload,
   onToggleMute,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [webglUnavailable, setWebglUnavailable] = useState<boolean>(false);
+  const [exportingHtml, setExportingHtml] = useState<boolean>(false);
+  const [exportNote, setExportNote] = useState<OfflineExportResult | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  const handleInstallAppClick = async () => {
+    soundEngine.unlock();
+    soundEngine.playClick();
+    if (pwaInstall.isInstallable) {
+      const accepted = await pwaInstall.install();
+      if (!accepted) {
+        onOpenOfflineDownload();
+      }
+    } else {
+      onOpenOfflineDownload();
+    }
+  };
+
+  const handleDownloadOfflineHtmlClick = async () => {
+    if (exportingHtml) return;
+    soundEngine.unlock();
+    soundEngine.playClick();
+    setExportingHtml(true);
+    setExportError(null);
+    try {
+      const res = await exportStandaloneOfflineHtml();
+      setExportNote(res);
+      soundEngine.playCashPickup();
+    } catch {
+      setExportError('Could not build offline HTML file. Tap Install / Offline options.');
+    } finally {
+      setExportingHtml(false);
+    }
+  };
 
   const propsRef = useRef({
     selectedTrack,
@@ -352,23 +401,76 @@ export const TitleSplashScreen: React.FC<TitleSplashScreenProps> = ({
         </p>
 
         {/* Primary & Secondary Launch Actions */}
-        <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3.5 w-full sm:w-auto">
+        <div className="mt-8 flex flex-col items-center justify-center gap-3.5 w-full">
           <button
             type="button"
             onClick={onEnterArena}
-            className="inline-flex min-h-[56px] w-full sm:w-auto items-center justify-center gap-2.5 rounded-xl border border-amber-300 bg-gradient-to-r from-amber-400 via-amber-500 to-amber-400 px-8 py-3.5 text-base sm:text-lg font-extrabold tracking-wide text-black shadow-[0_0_32px_rgba(245,158,11,0.48)] transition hover:brightness-110 active:scale-[0.98] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-300"
+            className="inline-flex min-h-[56px] w-full sm:w-auto items-center justify-center gap-2.5 rounded-xl border border-amber-300 bg-gradient-to-r from-amber-400 via-amber-500 to-amber-400 px-10 py-3.5 text-base sm:text-lg font-extrabold tracking-wide text-black shadow-[0_0_32px_rgba(245,158,11,0.48)] transition hover:brightness-110 active:scale-[0.98] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-300"
           >
             <span>▶ ENTER ARENA</span>
           </button>
 
-          <button
-            type="button"
-            onClick={onOpenOfflineDownload}
-            className="inline-flex min-h-[56px] w-full sm:w-auto items-center justify-center gap-2.5 rounded-xl border border-emerald-400/65 bg-[#0B0E14]/90 px-6 py-3.5 text-sm sm:text-base font-bold text-emerald-200 shadow-lg transition hover:border-emerald-300 hover:bg-emerald-500/20 hover:text-white active:scale-[0.98] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-emerald-400"
-          >
-            <Download className="h-4 w-4 text-emerald-300 shrink-0" aria-hidden="true" />
-            <span>📲 Download Offline App</span>
-          </button>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={() => void handleInstallAppClick()}
+              className="inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-sky-400/65 bg-[#0B0E14]/90 px-5 py-3 text-sm font-bold text-sky-100 shadow-lg transition hover:border-sky-300 hover:bg-sky-500/20 hover:text-white active:scale-[0.98] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-400"
+            >
+              {pwaInstall.isInstalled ? (
+                <>
+                  <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" aria-hidden="true" />
+                  <span>✅ App Installed (APK / PC Options)</span>
+                </>
+              ) : (
+                <>
+                  <Zap className="h-4 w-4 text-sky-300 shrink-0" aria-hidden="true" />
+                  <span>⚡ Install App on This Device</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              disabled={exportingHtml}
+              onClick={() => void handleDownloadOfflineHtmlClick()}
+              className="inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-emerald-400/65 bg-[#0B0E14]/90 px-5 py-3 text-sm font-bold text-emerald-200 shadow-lg transition hover:border-emerald-300 hover:bg-emerald-500/20 hover:text-white active:scale-[0.98] disabled:opacity-65 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-emerald-400"
+            >
+              {exportingHtml ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin text-emerald-300 shrink-0" aria-hidden="true" />
+                  <span>Building Offline HTML...</span>
+                </>
+              ) : (
+                <>
+                  <Download className="h-4 w-4 text-emerald-300 shrink-0" aria-hidden="true" />
+                  <span>📲 Download Offline HTML</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          {exportNote && (
+            <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-lg border border-emerald-400/50 bg-[#0B0E14]/92 px-3.5 py-2 text-xs font-semibold text-emerald-200">
+              <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" aria-hidden="true" />
+              <span>
+                Saved {exportNote.fileName} ({Math.max(1, Math.round(exportNote.sizeBytes / 1024))} KB ·{' '}
+                {exportNote.questionCount} Qs)
+              </span>
+              <button
+                type="button"
+                onClick={onOpenOfflineDownload}
+                className="underline text-amber-300 hover:text-amber-200 ml-1"
+              >
+                .APK / .EXE Options
+              </button>
+            </div>
+          )}
+
+          {exportError && (
+            <div className="rounded-lg border border-red-500/50 bg-[#0B0E14]/92 px-3.5 py-2 text-xs text-red-200">
+              {exportError}
+            </div>
+          )}
         </div>
       </div>
 

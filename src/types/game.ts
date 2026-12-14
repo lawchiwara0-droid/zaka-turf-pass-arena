@@ -9,7 +9,7 @@ export type PlayMode = 'solo' | 'duel';
 export type ViewMode = 'highway' | 'menu';
 
 export type GameScreen =
-  | 'TITLE'
+  | 'home'
   | 'LOBBY'
   | 'HIGHWAY_RUN'
   | 'PLAYING'

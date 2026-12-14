@@ -129,14 +129,13 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
           <button
             type="button"
             onClick={onOpenOfflineDownload}
-            title="Download Offline App (HTML / Android / PC)"
-            aria-label="Download Offline App (HTML / Android / PC)"
+            title="Install / Download Offline App (PWA / HTML / Android / PC)"
+            aria-label="Install / Offline"
             className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg border border-emerald-400/60 bg-emerald-500/18 px-2.5 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/30 hover:text-white whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-emerald-400"
           >
             <Download className="h-3.5 w-3.5 text-emerald-300 shrink-0" aria-hidden="true" />
-            <span className="sm:hidden">Offline App</span>
-            <span className="hidden sm:inline xl:hidden">Download Offline App</span>
-            <span className="hidden xl:inline">📲 Download Offline App (HTML / Android / PC)</span>
+            <span className="sm:hidden">Install / Offline</span>
+            <span className="hidden sm:inline">📲 Install / Offline</span>
           </button>
 
           <button

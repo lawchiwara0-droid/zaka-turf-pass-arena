@@ -82,7 +82,7 @@ export default function App() {
     Math.min(8, Math.max(1, loadProgress().unlockedStage))
   );
   const [viewMode, setViewMode] = useState<ViewMode>('highway');
-  const [screen, setScreen] = useState<GameScreen>('TITLE');
+  const [screen, setScreen] = useState<GameScreen>('home');
   const [playMode, setPlayMode] = useState<PlayMode>('solo');
   const [timedMode, setTimedMode] = useState<boolean>(true);
 
@@ -664,13 +664,14 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#0B0E14] text-[#F4F1EA]">
-      {screen === 'TITLE' ? (
+      {screen === 'home' ? (
         <TitleSplashScreen
           selectedTrack={progress.selectedTrack}
           primaryGender={progress.primaryGender}
           rigUpgrades={progress.rigUpgrades}
           crewName={progress.crewName}
           muted={progress.muted}
+          pwaInstall={pwaInstall}
           onEnterArena={() => {
             soundEngine.unlock();
             soundEngine.playMissionPassed();
@@ -710,7 +711,7 @@ export default function App() {
             }}
             onReturnToTitle={() => {
               soundEngine.playClick();
-              setScreen('TITLE');
+              setScreen('home');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             inActiveMatch={screen !== 'LOBBY'}
