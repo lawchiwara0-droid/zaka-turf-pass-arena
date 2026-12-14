@@ -126,6 +126,24 @@ class ArcadeSoundEngine {
       this.playTone(n.f * 0.5, n.d, 'sine', 0.1, n.t);
     });
   }
+
+  public playSideHustlePortal() {
+    this.playTone(330, 0.12, 'sine', 0.12, 0, 660);
+    this.playTone(495, 0.18, 'triangle', 0.12, 0.08, 990);
+  }
+
+  public playSideHustleWin() {
+    this.playTone(587.33, 0.09, 'triangle', 0.15, 0);
+    this.playTone(783.99, 0.11, 'triangle', 0.15, 0.07);
+    this.playTone(1174.66, 0.2, 'sine', 0.16, 0.14);
+    this.playTone(1567.98, 0.28, 'sine', 0.14, 0.24);
+  }
+
+  public playDisasterExplosion() {
+    this.playTone(180, 0.28, 'sawtooth', 0.16, 0, 52);
+    this.playTone(125, 0.36, 'square', 0.14, 0.06, 42);
+    this.playTone(290, 0.25, 'sawtooth', 0.12, 0.18, 95);
+  }
 }
 
 export const soundEngine = new ArcadeSoundEngine();

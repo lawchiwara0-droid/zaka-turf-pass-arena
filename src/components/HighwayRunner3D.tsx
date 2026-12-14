@@ -1,25 +1,32 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
+  AlertTriangle,
   Check,
   ChevronLeft,
   ChevronRight,
   Copy,
+  Dices,
   Flame,
   Gauge,
   RotateCcw,
   ShieldAlert,
+  Skull,
+  Sparkles,
   Trophy,
   Zap,
 } from 'lucide-react';
 import { HighwayStage, stageToTerritory } from '../data/highwayStages';
+import { pickRandomSideHustle, ResolvedSideHustle } from '../data/sideHustles';
 import { CHARACTER_TRACKS, getRankTitle, getTrackAvatar } from '../data/territories';
 import {
   createHighwayEnvironment,
   createHighwayPickupTruck,
   createRoadHazard,
   createRoadPickup,
+  createSideHustlePortal,
   createSteelTollgate,
   LANE_XS,
   PickupTruckRig,
@@ -35,13 +42,14 @@ import { buildWhatsAppVictoryFlex } from '../utils/storage';
 
 type RunPhase =
   | 'DRIVING'
+  | 'SIDE_HUSTLE'
   | 'BRAKING_AT_GATE'
   | 'TOLLGATE_QUIZ'
   | 'GATE_SMASH'
   | 'STAGE_CLEARED'
   | 'GATE_LOCKED';
 
-type PoolKind = 'barricade' | 'spikes' | 'cash' | 'rep';
+type PoolKind = 'barricade' | 'spikes' | 'cash' | 'rep' | 'hustle';
 
 interface PooledObject {
   kind: PoolKind;
@@ -49,6 +57,7 @@ interface PooledObject {
   active: boolean;
   lane: 0 | 1 | 2;
   z: number;
+  update?: (elapsed: number) => void;
   dispose: () => void;
 }
 
@@ -75,11 +84,13 @@ interface HighwayRunner3DProps {
   crewName: string;
   totalBankroll: number;
   totalRespect: number;
+  totalWantedStars: number;
   ownedCount: number;
   breachQuestions: Question[];
   onCollectCash: (amount: number) => void;
   onCollectRep: (amount: number) => void;
   onHazardHit: () => void;
+  onSideHustleDisaster: (cashPenalty: number, reasonAutopsy: string, finalizeBust: boolean) => void;
   onQuizWrongAnswer: (autopsy: string) => void;
   onStageComplete: (outcome: StageBreachOutcome) => void;
   onNextStage: () => void;
@@ -112,11 +123,13 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
   crewName,
   totalBankroll,
   totalRespect,
+  totalWantedStars,
   ownedCount,
   breachQuestions,
   onCollectCash,
   onCollectRep,
   onHazardHit,
+  onSideHustleDisaster,
   onQuizWrongAnswer,
   onStageComplete,
   onNextStage,
@@ -135,6 +148,12 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
     null
   );
 
+  // Side Hustle Portal Encounter State
+  const [activeHustle, setActiveHustle] = useState<ResolvedSideHustle | null>(null);
+  const [hustlePickedIdx, setHustlePickedIdx] = useState<number | null>(null);
+  const [hustleOutcome, setHustleOutcome] = useState<'win' | 'disaster' | null>(null);
+  const seenHustleIdsRef = useRef<string[]>([]);
+
   // Tollgate 4-Question Breach Quiz State
   const [qIndex, setQIndex] = useState<number>(0);
   const [selectedOpt, setSelectedOpt] = useState<number | null>(null);
@@ -148,6 +167,8 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
   const [roadHaul, setRoadHaul] = useState<{ cash: number; rep: number }>({ cash: 0, rep: 0 });
   const [copiedFlex, setCopiedFlex] = useState<boolean>(false);
 
+  const enterSideHustleRef = useRef<() => void>(() => {});
+
   const propsRef = useRef({
     stage,
     selectedTrack,
@@ -157,6 +178,7 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
     onCollectCash,
     onCollectRep,
     onHazardHit,
+    onSideHustleDisaster,
   });
   propsRef.current = {
     stage,
@@ -167,6 +189,7 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
     onCollectCash,
     onCollectRep,
     onHazardHit,
+    onSideHustleDisaster,
   };
 
   const simRef = useRef({
@@ -188,6 +211,7 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
     roadCash: 0,
     roadRep: 0,
     hudTimer: 0,
+    nextHustleDist: 145,
   });
 
   // Reset sim cleanly when stage mounts or key changes
@@ -291,13 +315,19 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
           const idx = Number(k) - 1;
           handleSelectQuizOption(idx);
         }
+      } else if (phaseRef.current === 'SIDE_HUSTLE') {
+        if (k === '1' || k === '2' || k === '3' || k === '4') {
+          e.preventDefault();
+          const idx = Number(k) - 1;
+          handleAnswerSideHustle(idx);
+        }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [qIndex, selectedOpt, breachQuestions]);
+  }, [qIndex, selectedOpt, breachQuestions, activeHustle, hustlePickedIdx]);
 
   // Main Three.js WebGL Mount & 60fps Highway Runner Loop
   useEffect(() => {
@@ -452,6 +482,21 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
       pool.push({ kind: 'rep', mesh: r.mesh, active: false, lane: 0, z: 20, dispose: r.dispose });
     }
 
+    for (let i = 0; i < 2; i++) {
+      const h = createSideHustlePortal();
+      h.mesh.visible = false;
+      scene.add(h.mesh);
+      pool.push({
+        kind: 'hustle',
+        mesh: h.mesh,
+        active: false,
+        lane: 1,
+        z: 20,
+        update: h.update,
+        dispose: h.dispose,
+      });
+    }
+
     const spawnFromPool = (kind: PoolKind, lane: 0 | 1 | 2, z: number) => {
       const item = pool.find((o) => !o.active && o.kind === kind);
       if (!item) return;
@@ -463,8 +508,10 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
     };
 
     const spawnWave = (spawnZ: number) => {
+      const sim = simRef.current;
+      const stg = propsRef.current.stage;
       const openLane = Math.floor(Math.random() * 3) as 0 | 1 | 2;
-      const hazardCount = Math.random() < (propsRef.current.stage.stageNumber >= 3 ? 0.62 : 0.42) ? 2 : 1;
+      const hazardCount = Math.random() < (stg.stageNumber >= 3 ? 0.62 : 0.42) ? 2 : 1;
       const lanes: (0 | 1 | 2)[] = [0, 1, 2];
       let placedHazards = 0;
 
@@ -477,8 +524,15 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
         }
       }
 
-      // Place Cash Crate or REP Orb in the open lane (72% chance)
-      if (Math.random() < 0.72) {
+      // Occasionally spawn a glowing Purple Side Hustle Portal in the open lane
+      const canSpawnHustle =
+        sim.distanceDriven >= sim.nextHustleDist &&
+        sim.distanceDriven < stg.distanceMeters - 165;
+      if (canSpawnHustle && Math.random() < 0.42) {
+        spawnFromPool('hustle', openLane, spawnZ - 6);
+        sim.nextHustleDist = sim.distanceDriven + 250;
+      } else if (Math.random() < 0.72) {
+        // Place Cash Crate or REP Orb in the open lane (72% chance)
         const pickupKind: PoolKind = Math.random() < 0.64 ? 'cash' : 'rep';
         spawnFromPool(pickupKind, openLane, spawnZ - 6);
       }
@@ -612,6 +666,11 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
             item.mesh.visible = false;
           }
         }
+      } else if (sim.phase === 'SIDE_HUSTLE') {
+        braking = true;
+        sim.speed = 0;
+        sim.nitroTimer = 0;
+        distDelta = 0;
       } else if (sim.phase === 'BRAKING_AT_GATE') {
         braking = true;
         sim.speed = THREE.MathUtils.damp(sim.speed, 0, 7.5, dt);
@@ -663,12 +722,18 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
         if (item.kind === 'cash' || item.kind === 'rep') {
           item.mesh.rotation.y = elapsed * 2.8;
           item.mesh.position.y = Math.sin(elapsed * 4 + item.z * 0.2) * 0.16;
+        } else if (item.kind === 'hustle') {
+          item.update?.(elapsed);
         }
 
         // Collision window around Z = 0 (Gold Coins & REP scaled by Solar Roof Booster)
         const solarBonus = upg.solarBoosterLevel - 1;
         if (Math.abs(item.z) < 2.35 && Math.abs(sim.truckX - LANE_XS[item.lane]) < 1.85) {
-          if (item.kind === 'cash') {
+          if (item.kind === 'hustle' && sim.phase === 'DRIVING') {
+            item.active = false;
+            item.mesh.visible = false;
+            enterSideHustleRef.current();
+          } else if (item.kind === 'cash') {
             item.active = false;
             item.mesh.visible = false;
             const gained = 25 + solarBonus * 10;
@@ -688,7 +753,11 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
             propsRef.current.onCollectRep(repGain);
             soundEngine.playCashPickup();
             showToast(`+${repGain} REP & Nitro!`, 'rep');
-          } else if (sim.invulnTimer <= 0 && sim.phase === 'DRIVING') {
+          } else if (
+            (item.kind === 'barricade' || item.kind === 'spikes') &&
+            sim.invulnTimer <= 0 &&
+            sim.phase === 'DRIVING'
+          ) {
             item.active = false;
             item.mesh.visible = false;
             sim.invulnTimer = 1.1 + (upg.suspensionLevel - 1) * 0.45;
@@ -876,6 +945,66 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
       tollgateRigRef.current = null;
     };
   }, [stage.id]);
+
+  // Side Hustle Portal Encounter Handler
+  enterSideHustleRef.current = () => {
+    const sim = simRef.current;
+    sim.phase = 'SIDE_HUSTLE';
+    sim.speed = 0;
+    sim.nitroTimer = 0;
+    setNitroActive(false);
+    const hustle = pickRandomSideHustle(
+      propsRef.current.selectedTrack === 'primary',
+      seenHustleIdsRef.current
+    );
+    seenHustleIdsRef.current = [...seenHustleIdsRef.current, hustle.id];
+    soundEngine.playSideHustlePortal();
+    setActiveHustle(hustle);
+    setHustlePickedIdx(null);
+    setHustleOutcome(null);
+    setPhase('SIDE_HUSTLE');
+  };
+
+  const handleAnswerSideHustle = (idx: number) => {
+    if (phaseRef.current !== 'SIDE_HUSTLE' || !activeHustle || hustlePickedIdx !== null) return;
+    setHustlePickedIdx(idx);
+    const passed = idx === activeHustle.correctIndex;
+    setHustleOutcome(passed ? 'win' : 'disaster');
+
+    if (passed) {
+      soundEngine.playSideHustleWin();
+      simRef.current.roadCash += activeHustle.rewardCash;
+      simRef.current.roadRep += activeHustle.rewardRep;
+      setRoadHaul({ cash: simRef.current.roadCash, rep: simRef.current.roadRep });
+      propsRef.current.onCollectCash(activeHustle.rewardCash);
+      propsRef.current.onCollectRep(activeHustle.rewardRep);
+      showToast(`2X SIDE HUSTLE! +$${activeHustle.rewardCash}`, 'cash');
+    } else {
+      soundEngine.playDisasterExplosion();
+      simRef.current.shakeTimer = 0.85;
+      propsRef.current.onSideHustleDisaster(
+        activeHustle.stakeCash,
+        activeHustle.trapAutopsy,
+        false
+      );
+      showToast(`${activeHustle.disasterStamp} (-$${activeHustle.stakeCash})`, 'warn');
+    }
+  };
+
+  const handleResumeAfterSideHustle = () => {
+    if (!activeHustle) return;
+    if (hustleOutcome === 'disaster' && totalWantedStars >= 5) {
+      propsRef.current.onSideHustleDisaster(0, activeHustle.trapAutopsy, true);
+      return;
+    }
+    soundEngine.playClick();
+    setActiveHustle(null);
+    setHustlePickedIdx(null);
+    setHustleOutcome(null);
+    simRef.current.invulnTimer = 1.8;
+    simRef.current.phase = 'DRIVING';
+    setPhase('DRIVING');
+  };
 
   // Tollgate 4-Question Breach Handler
   const activeQuestion = breachQuestions[qIndex] ?? breachQuestions[0];
@@ -1230,6 +1359,139 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
           </div>
         )}
 
+        {/* PURPLE SIDE HUSTLE PORTAL ENCOUNTER OVERLAY */}
+        {phase === 'SIDE_HUSTLE' && activeHustle && (
+          <div className="absolute inset-0 flex items-center justify-center bg-[#0B0E14]/82 p-3 sm:p-5 overflow-y-auto">
+            <motion.div
+              key={hustleOutcome === 'disaster' ? 'hustle-disaster' : 'hustle-normal'}
+              animate={
+                hustleOutcome === 'disaster'
+                  ? { x: [0, -14, 14, -10, 10, -5, 5, 0] }
+                  : { x: 0 }
+              }
+              transition={{ duration: 0.42 }}
+              className={`w-full max-w-2xl rounded-xl border bg-[#131823]/98 p-4 sm:p-6 shadow-2xl space-y-3.5 ${
+                hustleOutcome === 'disaster'
+                  ? 'border-red-500'
+                  : hustleOutcome === 'win'
+                  ? 'border-emerald-400'
+                  : 'border-purple-400/70'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-purple-400/60 bg-purple-500/20 text-purple-300">
+                    <Dices className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-purple-300">
+                      Side Hustle Portal · {activeHustle.tagline}
+                    </div>
+                    <div className="font-display text-xl font-bold tracking-wide text-white">
+                      {activeHustle.title}
+                    </div>
+                  </div>
+                </div>
+                <div className="text-right font-mono-num text-xs">
+                  <div className="font-bold text-emerald-300">
+                    2X WIN: +${activeHustle.rewardCash} · +{activeHustle.rewardRep} REP
+                  </div>
+                  <div className="font-semibold text-red-300">
+                    DISASTER: -${activeHustle.stakeCash} · +2 ★
+                  </div>
+                </div>
+              </div>
+
+              <h3 className="text-sm sm:text-base font-bold leading-snug text-[#F4F1EA]">
+                {activeHustle.question}
+              </h3>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {activeHustle.options.map((opt, idx) => {
+                  const answered = hustlePickedIdx !== null;
+                  const isCorrectOpt = idx === activeHustle.correctIndex;
+                  const isPicked = idx === hustlePickedIdx;
+
+                  let btnCls =
+                    'border-white/15 bg-[#0B0E14] text-slate-100 hover:border-purple-400/70 hover:bg-[#192030]';
+                  if (answered) {
+                    if (isCorrectOpt) {
+                      btnCls = 'border-emerald-400 bg-emerald-500/20 text-emerald-200';
+                    } else if (isPicked) {
+                      btnCls = 'border-red-500 bg-red-500/25 text-red-200';
+                    } else {
+                      btnCls = 'border-white/10 bg-[#0B0E14]/60 text-slate-500';
+                    }
+                  }
+
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      disabled={answered}
+                      onClick={() => handleAnswerSideHustle(idx)}
+                      className={`flex min-h-[46px] items-start gap-2.5 rounded-lg border px-3 py-2 text-left text-xs sm:text-sm font-medium transition ${btnCls}`}
+                    >
+                      <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded bg-white/10 font-mono-num text-[11px] font-bold text-purple-300">
+                        {idx + 1}
+                      </span>
+                      <span className="leading-snug">{opt}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {hustleOutcome === 'win' && (
+                <div className="rounded-lg border border-emerald-400/60 bg-emerald-950/60 p-3 space-y-1">
+                  <div className="flex items-center gap-2 font-display text-xl font-extrabold text-emerald-300">
+                    <Sparkles className="h-5 w-5" aria-hidden="true" />
+                    <span>2X PAYOUT SECURED! +${activeHustle.rewardCash} &amp; +{activeHustle.rewardRep} REP</span>
+                  </div>
+                  <p className="text-xs text-emerald-100">{activeHustle.winStory}</p>
+                </div>
+              )}
+
+              {hustleOutcome === 'disaster' && (
+                <div className="rounded-lg border-2 border-red-500 bg-[#2A0B12] p-3 space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-display text-2xl font-extrabold tracking-wider text-red-400">
+                      <Skull className="h-5 w-5" aria-hidden="true" />
+                      {activeHustle.disasterStamp}
+                    </span>
+                    <span className="rounded bg-red-500/25 px-2 py-0.5 font-mono-num text-xs font-bold text-red-200">
+                      -${activeHustle.stakeCash} · +2 ★ WANTED
+                    </span>
+                  </div>
+                  <p className="text-xs text-red-100">{activeHustle.disasterStory}</p>
+                  <p className="text-[11px] text-amber-200">
+                    <AlertTriangle className="inline h-3.5 w-3.5 mr-1 -mt-0.5" aria-hidden="true" />
+                    {activeHustle.trapAutopsy}
+                  </p>
+                </div>
+              )}
+
+              {hustleOutcome && (
+                <button
+                  type="button"
+                  onClick={handleResumeAfterSideHustle}
+                  className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-extrabold transition ${
+                    hustleOutcome === 'disaster' && totalWantedStars >= 5
+                      ? 'bg-red-500 text-white hover:bg-red-400'
+                      : 'bg-amber-500 text-black hover:bg-amber-400'
+                  }`}
+                >
+                  <span>
+                    {hustleOutcome === 'disaster' && totalWantedStars >= 5
+                      ? '5 ★ BUSTED — View Debrief'
+                      : 'Hit the Gas & Resume Highway Run'}
+                  </span>
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </motion.div>
+          </div>
+        )}
+
         {/* 4-QUESTION TOLLGATE BREACH CHALLENGE OVERLAY */}
         {phase === 'TOLLGATE_QUIZ' && activeQuestion && (
           <div className="absolute inset-0 flex items-center justify-center bg-[#0B0E14]/78 p-3 sm:p-5 overflow-y-auto">
@@ -1357,7 +1619,7 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
                   >
                     {phase === 'STAGE_CLEARED'
                       ? isGrade7
-                        ? grade7ClearedCount >= 5
+                        ? grade7ClearedCount >= 8
                           ? 'GRADE 7 GRADUATED! UNITS 1–5!'
                           : 'GRADE 7 TOLLGATE PROMOTED!'
                         : 'STAGE CLEARED! RESPECT +'
@@ -1366,7 +1628,7 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
                   <p className="text-xs text-slate-300">
                     {phase === 'STAGE_CLEARED'
                       ? isGrade7
-                        ? `${crewName} passed Grade C (${quizCorrect}/${breachQuestions.length}) · Grade 7 Gates: ${grade7ClearedCount}/5 · Rank: ${getRankTitle(totalRespect)}`
+                        ? `${crewName} passed Grade C (${quizCorrect}/${breachQuestions.length}) · Grade 7 Gates: ${grade7ClearedCount}/8 · Rank: ${getRankTitle(totalRespect)}`
                         : `${stage.name} breached (${quizCorrect}/${breachQuestions.length} hits) · Rank: ${getRankTitle(
                             totalRespect
                           )}`

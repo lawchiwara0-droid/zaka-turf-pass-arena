@@ -1,5 +1,5 @@
 import React from 'react';
-import { Volume2, VolumeX, Star } from 'lucide-react';
+import { RefreshCw, Star, Volume2, VolumeX } from 'lucide-react';
 import { getRankTitle } from '../data/territories';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -8,6 +8,10 @@ interface TopHudBarProps {
   respect: number;
   wantedStars: number;
   muted: boolean;
+  otaChecking: boolean;
+  otaVersion: string;
+  hasOtaUpdate: boolean;
+  onCheckOtaUpdate: () => void;
   onToggleMute: () => void;
   onGoHome: () => void;
   inActiveMatch: boolean;
@@ -18,6 +22,10 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
   respect,
   wantedStars,
   muted,
+  otaChecking,
+  otaVersion,
+  hasOtaUpdate,
+  onCheckOtaUpdate,
   onToggleMute,
   onGoHome,
   inActiveMatch,
@@ -26,7 +34,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
 
   return (
     <header className="sticky top-0 z-40 h-14 border-b border-white/10 bg-[#0B0E14]/95 backdrop-blur-md">
-      <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-3 px-3 sm:gap-8 sm:px-6">
+      <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-2 px-3 sm:gap-6 sm:px-6">
         {/* Zone 1: Single-element Brand Wordmark */}
         <button
           type="button"
@@ -40,7 +48,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
         {/* Zone 2: Live GTA HUD Telemetry (Bankroll, REP, Rank, 5-Star Wanted Meter) */}
         <div
           aria-label="Player HUD"
-          className="flex min-w-0 items-center gap-3 sm:gap-6 text-xs sm:text-sm"
+          className="flex min-w-0 items-center gap-2.5 sm:gap-5 text-xs sm:text-sm"
         >
           <div className="flex items-baseline gap-1 whitespace-nowrap">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 hidden sm:inline">
@@ -98,14 +106,42 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
           </div>
         </div>
 
-        {/* Zone 3: Single Primary Utility Action (+ Install when prompt available) */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Zone 3: OTA Update Content, PWA Install & Audio */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onCheckOtaUpdate}
+            disabled={otaChecking}
+            title={`Update Questions (Pack v${otaVersion})`}
+            aria-label="Update Questions"
+            className={`inline-flex min-h-[38px] items-center justify-center rounded-lg border px-2.5 text-xs font-semibold transition whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-400 ${
+              hasOtaUpdate
+                ? 'border-amber-400 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30'
+                : 'border-white/10 bg-[#131823] text-slate-200 hover:border-sky-400/50 hover:bg-[#1C2333] hover:text-white'
+            }`}
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${
+                otaChecking
+                  ? 'animate-spin text-amber-400'
+                  : hasOtaUpdate
+                  ? 'text-amber-300'
+                  : 'text-sky-400'
+              }`}
+              aria-hidden="true"
+            />
+            <span className="ml-1.5 hidden sm:inline">
+              {otaChecking ? 'Checking...' : 'Update Questions'}
+            </span>
+          </button>
+
           <PWAInstallButton />
+
           <button
             type="button"
             onClick={onToggleMute}
             aria-label={muted ? 'Unmute arcade sound effects' : 'Mute arcade sound effects'}
-            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-white/10 bg-[#131823] px-2.5 text-slate-200 transition hover:bg-[#1C2333] hover:text-white whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-400"
+            className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg border border-white/10 bg-[#131823] px-2.5 text-slate-200 transition hover:bg-[#1C2333] hover:text-white whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-400"
           >
             {muted ? (
               <VolumeX className="h-4 w-4 text-slate-400" aria-hidden="true" />

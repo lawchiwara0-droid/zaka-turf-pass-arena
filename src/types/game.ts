@@ -45,9 +45,13 @@ export interface Territory {
   mapY: number;
 }
 
+export type QuestionLevel = 'primary' | 'secondary' | 'adult';
+
 export interface Question {
   id: string;
   track: TrackId;
+  level?: QuestionLevel;
+  role?: TrackId;
   subject: string;
   question: string;
   options: [string, string, string, string];
@@ -87,7 +91,7 @@ export interface PlayerProgress {
   wantedStars: number;
   ownedTerritories: Record<string, string>; // territoryId -> crewName
   unlockedZone: number; // 1 to 4
-  unlockedStage: number; // 1 to 5
+  unlockedStage: number; // 1 to 8
   passedGraduations: number[];
   clearedStages: number[];
   grade7ClearedStages: number[];

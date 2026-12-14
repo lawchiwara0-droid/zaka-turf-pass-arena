@@ -80,9 +80,13 @@ export const TeacherQuestionDrawer: React.FC<TeacherQuestionDrawerProps> = ({
       return;
     }
 
+    const resolvedLevel =
+      track === 'primary' ? 'primary' : track === 'olevel' ? 'secondary' : 'adult';
     const newQ: Question = {
       id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       track,
+      level: resolvedLevel,
+      role: track,
       subject: subject.trim() || 'Weekly ZIMSEC Drill',
       question: questionText.trim(),
       options: [optA.trim(), optB.trim(), optC.trim(), optD.trim()],
@@ -125,9 +129,14 @@ export const TeacherQuestionDrawer: React.FC<TeacherQuestionDrawerProps> = ({
           item.correctIndex >= 0 &&
           item.correctIndex <= 3
         ) {
+          const itemTrack: TrackId = validTracks.includes(item.track) ? item.track : 'olevel';
+          const itemLevel =
+            itemTrack === 'primary' ? 'primary' : itemTrack === 'olevel' ? 'secondary' : 'adult';
           imported.push({
             id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-            track: validTracks.includes(item.track) ? item.track : 'olevel',
+            track: itemTrack,
+            level: itemLevel,
+            role: itemTrack,
             subject: typeof item.subject === 'string' ? item.subject : 'Teacher Custom Pack',
             question: item.question.trim(),
             options: [

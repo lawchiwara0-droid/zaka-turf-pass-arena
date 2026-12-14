@@ -1,6 +1,6 @@
 import { Question } from '../types/game';
 
-export const BUILTIN_QUESTIONS: Question[] = [
+const RAW_BUILTIN_QUESTIONS: Question[] = [
   // ==========================================
   // TRACK 1: O-LEVEL LEARNER (ZIMSEC 4005 / 4003 / 4004)
   // ==========================================
@@ -1383,4 +1383,444 @@ export const BUILTIN_QUESTIONS: Question[] = [
     trapAutopsy:
       'Mupanda 1 -> 2: "Mwana" (mu-ana) muuzhinji anova "vana" (va-ana).',
   },
+
+  // --- DEDICATED GRADE 7 PACK 2 (30 Questions: English 8, Maths 8, General Paper 7, ChiShona 7) ---
+  // Grade 7 English (8 Questions: opposites, tenses, spelling, punctuation)
+  {
+    id: 'g7-pack2-1',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'jerera',
+    subject: 'Grade 7 English · Punctuation',
+    question: 'Which sentence uses punctuation marks CORRECTLY?',
+    options: [
+      'Did Tadiwa visit jerera library yesterday.',
+      'Did Tadiwa visit Jerera Library yesterday?',
+      'Did tadiwa visit Jerera library yesterday!',
+      'did Tadiwa visit Jerera Library yesterday?',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Capital Letters & Question Mark: Start sentences and proper nouns (Tadiwa, Jerera Library) with capital letters, and end a direct question with "?".',
+  },
+  {
+    id: 'g7-pack2-2',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'danda',
+    subject: 'Grade 7 English · Punctuation',
+    question: 'Choose the sentence with the apostrophe used correctly to show ownership:',
+    options: [
+      'The boys satchel fell near the netball court.',
+      'The boy\'s satchel fell near the netball court.',
+      'The boys\'s satchel fell near the netball court.',
+      'The boy satchel\'s fell near the netball court.',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Possessive Apostrophe: For one boy owning one satchel, write "boy\'s satchel".',
+  },
+  {
+    id: 'g7-pack2-3',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'ndanga',
+    subject: 'Grade 7 English · Spelling',
+    question: 'Choose the correctly spelt word to complete: "The Grade 7 learners sang the national anthem at ___."',
+    options: ['asembly', 'assambly', 'assembly', 'assembry'],
+    correctIndex: 2,
+    trapAutopsy:
+      'Spelling Check: "Assembly" has double "s" and ends with "-ly": a-ss-e-m-b-l-y.',
+  },
+  {
+    id: 'g7-pack2-4',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'st-anthonys',
+    subject: 'Grade 7 English · Spelling',
+    question: 'Pick the word spelt CORRECTLY:',
+    options: ['Febuary', 'February', 'Februery', 'Febrary'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Silent "r" Trap: "February" keeps its first "r" right after "Feb": Feb-ru-ary.',
+  },
+  {
+    id: 'g7-pack2-5',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'rudhanda',
+    subject: 'Grade 7 English · Tenses',
+    question: '"Tomorrow morning, our primary school choir ___ at the Zaka hall."',
+    options: ['sang', 'will sing', 'singing', 'has sang'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Future Time-Marker: "Tomorrow morning" requires the future tense ("will sing").',
+  },
+  {
+    id: 'g7-pack2-6',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'panganai',
+    subject: 'Grade 7 English · Tenses',
+    question: 'Choose the correct past tense verb: "Anesu ___ two litres of clean borehole water after soccer."',
+    options: ['drank', 'drunk', 'drinked', 'drinking'],
+    correctIndex: 0,
+    trapAutopsy:
+      'Irregular Verb Rule: "Drink -> drank -> drunk". Use "drank" for simple past without "has/have"; never "drinked".',
+  },
+  {
+    id: 'g7-pack2-7',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'chinorumba',
+    subject: 'Grade 7 English · Opposites',
+    question: 'What is the opposite of "polite" in: "The polite prefect helped the new Grade 1 pupils"?',
+    options: ['kind', 'rude', 'quiet', 'smart'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Antonym Check: Opposite of "polite" (well-mannered) is "rude" (impolite).',
+  },
+  {
+    id: 'g7-pack2-8',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'bota-govo',
+    subject: 'Grade 7 English · Opposites',
+    question: 'Choose the opposite of "shallow" in: "Do not cross when the river is no longer shallow."',
+    options: ['narrow', 'wide', 'deep', 'dry'],
+    correctIndex: 2,
+    trapAutopsy:
+      'Antonym Pair: "Shallow" means having little depth; its opposite is "deep".',
+  },
+
+  // Grade 7 Mathematics (8 Questions: fractions, percentages, perimeter/area, time, basic ratios)
+  {
+    id: 'g7-pack2-9',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'jerera',
+    subject: 'Grade 7 Maths · Fractions',
+    question: 'Subtract: 5/6 - 1/3',
+    options: ['4/3', '1/2', '2/3', '4/6'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Common Denominator Rule: Convert 1/3 to 2/6. Then 5/6 - 2/6 = 3/6, which simplifies to 1/2.',
+  },
+  {
+    id: 'g7-pack2-10',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'danda',
+    subject: 'Grade 7 Maths · Fractions',
+    question: 'What is 3/5 of 45 mangoes?',
+    options: ['9', '15', '27', '30'],
+    correctIndex: 2,
+    trapAutopsy:
+      'Fraction of a Quantity: Divide 45 ÷ 5 = 9 (one fifth), then multiply 9 × 3 = 27 mangoes.',
+  },
+  {
+    id: 'g7-pack2-11',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'ndanga',
+    subject: 'Grade 7 Maths · Percentages',
+    question: 'Tadiwa scored 18 out of 25 in a Grade 7 Maths quiz. What is her score as a percentage?',
+    options: ['18%', '64%', '72%', '82%'],
+    correctIndex: 2,
+    trapAutopsy:
+      'Percent Rule: (18 ÷ 25) × 100% = 18 × 4 = 72%.',
+  },
+  {
+    id: 'g7-pack2-12',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'st-anthonys',
+    subject: 'Grade 7 Maths · Percentages',
+    question: 'Find 15% of 200 learners.',
+    options: ['15', '30', '20', '35'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Quick Percent Method: 10% of 200 is 20, and 5% is 10. Adding them gives 20 + 10 = 30 learners.',
+  },
+  {
+    id: 'g7-pack2-13',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'rudhanda',
+    subject: 'Grade 7 Maths · Perimeter & Area',
+    question: 'A rectangular school netball court is 30 m long and 15 m wide. What is its perimeter?',
+    options: ['45 m', '90 m', '450 m', '60 m'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Perimeter Trap: Don\'t forget the other two sides! Perimeter = 2 × (30 + 15) = 2 × 45 = 90 m. (450 m² is the area.)',
+  },
+  {
+    id: 'g7-pack2-14',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'panganai',
+    subject: 'Grade 7 Maths · Perimeter & Area',
+    question: 'A square tile has a perimeter of 28 cm. What is the area of the square tile?',
+    options: ['7 cm²', '49 cm²', '112 cm²', '14 cm²'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Two-Step Square Rule: One side = 28 ÷ 4 = 7 cm. Area = side × side = 7 × 7 = 49 cm².',
+  },
+  {
+    id: 'g7-pack2-15',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'chinorumba',
+    subject: 'Grade 7 Maths · Time',
+    question: 'A bus leaves Jerera at 11:20 and reaches Masvingo 1 hour 50 minutes later. At what time does it arrive?',
+    options: ['12:70', '13:10', '12:50', '13:20'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Minute Carry Trap: 11:20 + 1 hour = 12:20. Adding 40 mins reaches 13:00, plus the remaining 10 mins gives 13:10 (never 12:70!).',
+  },
+  {
+    id: 'g7-pack2-16',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'bota-govo',
+    subject: 'Grade 7 Maths · Basic Ratios',
+    question: 'In Grade 7A, the ratio of girls to boys is 3 : 2. If there are 18 girls, how many boys are in the class?',
+    options: ['9', '12', '15', '27'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Ratio Scaling Rule: 3 parts = 18 girls, so 1 part = 18 ÷ 3 = 6 learners. Boys = 2 parts = 2 × 6 = 12 boys.',
+  },
+
+  // General Paper (7 Questions: Zimbabwe civics, hygiene, wildlife, national symbols)
+  {
+    id: 'g7-pack2-17',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'jerera',
+    subject: 'General Paper · National Symbols',
+    question: 'On which date does Zimbabwe celebrate Independence Day every year?',
+    options: ['11 August', '18 April', '22 December', '25 May'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Civics Calendar: Zimbabwe gained independence on 18 April 1980. (11 August is Heroes Day; 22 December is Unity Day.)',
+  },
+  {
+    id: 'g7-pack2-18',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'danda',
+    subject: 'General Paper · National Symbols',
+    question: 'On the Zimbabwe Coat of Arms, what do the hoe and the rifle crossed behind the shield stand for?',
+    options: [
+      'Fishing and mining',
+      'Transition from armed struggle to peaceful farming and work',
+      'School sports and music',
+      'Rain and sunshine',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'National Emblem Meaning: The hoe represents agriculture and rebuilding in peace; the rifle honours the liberation struggle.',
+  },
+  {
+    id: 'g7-pack2-19',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'ndanga',
+    subject: 'General Paper · Zimbabwe Civics',
+    question: 'In a traditional Zaka ward, who assists the Chief with local community disputes and land heritage?',
+    options: ['Headmen (Sadunhu) and Village Heads (Sabhuku)', 'Bus conductors', 'Mine inspectors', 'Pilots'],
+    correctIndex: 0,
+    trapAutopsy:
+      'Traditional Leadership: Under Zimbabwe\'s Constitution, Chiefs work alongside Headmen (Sadunhu) and Village Heads (Sabhuku).',
+  },
+  {
+    id: 'g7-pack2-20',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'st-anthonys',
+    subject: 'General Paper · Hygiene & Health',
+    question: 'Why must a Blair Ventilated Improved Pit (VIP) latrine have a dark interior and a wire-mesh screen on top of the vent pipe?',
+    options: [
+      'To trap flies inside and stop bad smells',
+      'To keep rainwater out of the pipe',
+      'To make the roof heavier',
+      'To help frogs climb out',
+    ],
+    correctIndex: 0,
+    trapAutopsy:
+      'Blair Toilet Science: Flies fly upward toward light at the top of the vent pipe, hit the fly screen, and die inside—preventing disease spread!',
+  },
+  {
+    id: 'g7-pack2-21',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'rudhanda',
+    subject: 'General Paper · Hygiene & Health',
+    question: 'Which mosquito-borne disease is prevented by sleeping under a treated mosquito net and draining stagnant puddles?',
+    options: ['Bilharzia', 'Malaria', 'Measles', 'Rickets'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Disease Vector Trap: Female Anopheles mosquitoes spread Malaria; snails in slow rivers spread Bilharzia.',
+  },
+  {
+    id: 'g7-pack2-22',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'panganai',
+    subject: 'General Paper · Wildlife & Nature',
+    question: 'Which tall, wide-trunked indigenous tree in Masvingo and Zaka stores water in its trunk and bears cream-of-tartar fruit (mauyu)?',
+    options: ['Gum tree (Eucalyptus)', 'Baobab (Muuyu)', 'Pine tree', 'Jacaranda'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Indigenous Tree Fact: The Baobab (Muuyu) thrives in drier southern districts and stores water in its thick spongy trunk.',
+  },
+  {
+    id: 'g7-pack2-23',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'chinorumba',
+    subject: 'General Paper · Wildlife & Nature',
+    question: 'What is the main duty of ZimParks rangers in Zimbabwe\'s national parks?',
+    options: [
+      'Selling wild animals as pets',
+      'Protecting wildlife from poachers and conserving habitats',
+      'Cutting down msasa forests',
+      'Building shopping malls',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Conservation Duty: ZimParks (Zimbabwe Parks and Wildlife Management Authority) guards endangered wildlife and maintains natural parks.',
+  },
+
+  // ChiShona (7 Questions: nyaudzosingwi, tsumo, plurals/mazita)
+  {
+    id: 'g7-pack2-24',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'jerera',
+    subject: 'ChiShona Grade 7 · Nyaudzosingwi',
+    question: 'Sarudza nyaudzosingwi inokodzera: "Zuva rakabuda, rima ndokuti ___ kupera."',
+    options: ['mwiro', 'ngwee', 'tuzu', 'nyakata'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Nyaudzosingwi: "Ngwee" (kana "chena ngwee") inoreva kujeka kana kuoneka kwakajeka rima rapera.',
+  },
+  {
+    id: 'g7-pack2-25',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'danda',
+    subject: 'ChiShona Grade 7 · Nyaudzosingwi',
+    question: 'Pedzisa chirevo: "Tadiwa akatsikira mugomo ndokubva ati ___ pasi."',
+    options: ['zii', 'gwi', 'pamu', 'tande'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Nyaudzosingwi: "Gwi" inoratidza ruzha kana chiito chekudonha kana kubata chinhu chakasimba pasi.',
+  },
+  {
+    id: 'g7-pack2-26',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'ndanga',
+    subject: 'ChiShona Grade 7 · Tsumo',
+    question: 'Pedzisa tsumo iyi: "Kandiro kanoenda ___"',
+    options: [
+      'kunobva kamwe.',
+      'mumugwagwa.',
+      'kumusha kwambuya.',
+      'kana kwaedza.',
+    ],
+    correctIndex: 0,
+    trapAutopsy:
+      'Tsumo yeGrade 7: "Kandiro kanoenda kunobva kamwe" inoreva kuti kubatsira vamwe kunoita kuti iwewo ubatsirwe kana wave mudambudziko.',
+  },
+  {
+    id: 'g7-pack2-27',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'st-anthonys',
+    subject: 'ChiShona Grade 7 · Tsumo',
+    question: 'Tsumo yokuti "Mbudzi kudya mufenje hufana nyina" inorevei?',
+    options: [
+      'Mbudzi hadzidi sora.',
+      'Mwana anowanzotevedzera tsika dzevabereki vake.',
+      'Miti inokura muchirimo.',
+      'Mbudzi dzinofamba usiku.',
+    ],
+    correctIndex: 1,
+    trapAutopsy:
+      'Zvinorehwa neTsumo: Vana vanodzidza nekutevedzera maitiro evabereki kana vakuru vavo.',
+  },
+  {
+    id: 'g7-pack2-28',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'rudhanda',
+    subject: 'ChiShona Grade 7 · Mazita (Plurals)',
+    question: 'Ipa uzhinji hwezita rokuti "ruoko" (hand/arm):',
+    options: ['maruoko', 'maoko', 'zviruoko', 'nzwoko'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Mupanda 11 -> 6 Trap: "Ruoko" muuzhinji rinoita "maoko", kwete "maruoko".',
+  },
+  {
+    id: 'g7-pack2-29',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'panganai',
+    subject: 'ChiShona Grade 7 · Mazita (Plurals)',
+    question: 'Uzhinji hwezita rokuti "gumbo" (leg) ndihwo hupi?',
+    options: ['magumbo', 'makumbo', 'zvigumbo', 'nzumbo'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Shanduko yeG -> K: "Gumbo" muuzhinji rinoita "makumbo" (sa"gomo -> makomo").',
+  },
+  {
+    id: 'g7-pack2-30',
+    track: 'primary',
+    level: 'primary',
+    role: 'primary',
+    territoryId: 'bota-govo',
+    subject: 'ChiShona Grade 7 · Mazita (Plurals)',
+    question: 'Ipa uzhinji hwezita rokuti "chibage" (maize):',
+    options: ['mabage', 'zvibage', 'machibage', 'vachibage'],
+    correctIndex: 1,
+    trapAutopsy:
+      'Mupanda 7 -> 8: Mazita anotanga na"chi-" (chibage, chigaro) muuzhinji anotanga na"zvi-" ("zvibage", "zvigaro").',
+  },
 ];
+
+export const BUILTIN_QUESTIONS: Question[] = RAW_BUILTIN_QUESTIONS.map((q) => ({
+  ...q,
+  level: q.level ?? (q.track === 'primary' ? 'primary' : q.track === 'olevel' ? 'secondary' : 'adult'),
+  role: q.role ?? q.track,
+}));

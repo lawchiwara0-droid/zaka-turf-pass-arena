@@ -1134,6 +1134,98 @@ export function createRoadPickup(kind: 'cash' | 'rep'): {
   };
 }
 
+export interface SideHustlePortalRig {
+  mesh: THREE.Group;
+  ring: THREE.Mesh;
+  disc: THREE.Mesh;
+  update: (elapsed: number) => void;
+  dispose: () => void;
+}
+
+export function createSideHustlePortal(): SideHustlePortalRig {
+  const root = new THREE.Group();
+  const disposables: { dispose: () => void }[] = [];
+  const geo = <T extends THREE.BufferGeometry>(g: T) => {
+    disposables.push(g);
+    return g;
+  };
+  const mat = <T extends THREE.Material>(m: T) => {
+    disposables.push(m);
+    return m;
+  };
+
+  const violetGlowMat = mat(
+    new THREE.MeshStandardMaterial({
+      color: 0xa855f7,
+      emissive: 0x9333ea,
+      emissiveIntensity: 2.2,
+      roughness: 0.2,
+      metalness: 0.7,
+    })
+  );
+  const darkBaseMat = mat(
+    new THREE.MeshStandardMaterial({ color: 0x1e1035, roughness: 0.65, metalness: 0.45 })
+  );
+
+  // Flush tarmac anchor pad
+  const pad = new THREE.Mesh(geo(new THREE.CylinderGeometry(1.55, 1.65, 0.08, 22)), darkBaseMat);
+  pad.position.y = 0.04;
+  root.add(pad);
+
+  // Dual glowing purple side pylons
+  const pylonGeo = geo(new THREE.CylinderGeometry(0.14, 0.19, 3.1, 10));
+  const pylonL = new THREE.Mesh(pylonGeo, violetGlowMat);
+  pylonL.position.set(-1.52, 1.55, 0);
+  const pylonR = new THREE.Mesh(pylonGeo, violetGlowMat);
+  pylonR.position.set(1.52, 1.55, 0);
+  root.add(pylonL, pylonR);
+
+  // Glowing rotating outer torus portal ring
+  const ring = new THREE.Mesh(
+    geo(new THREE.TorusGeometry(1.38, 0.14, 12, 28)),
+    violetGlowMat
+  );
+  ring.position.set(0, 1.88, 0);
+  root.add(ring);
+
+  // Translucent neon violet portal energy disc
+  const discMat = mat(
+    new THREE.MeshBasicMaterial({
+      color: 0xc084fc,
+      transparent: true,
+      opacity: 0.45,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  const disc = new THREE.Mesh(geo(new THREE.CircleGeometry(1.24, 24)), discMat);
+  disc.position.set(0, 1.88, 0);
+  root.add(disc);
+
+  // Overhead "SIDE HUSTLE · 2X" CanvasTexture sign facing oncoming camera (+Z)
+  const signTex = createBadgeTexture('SIDE HUSTLE 2X', '#2E1065', '#FDE047');
+  disposables.push(signTex);
+  const signMesh = new THREE.Mesh(
+    geo(new THREE.PlaneGeometry(3.2, 0.92)),
+    mat(new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide }))
+  );
+  signMesh.position.set(0, 3.72, 0.05);
+  root.add(signMesh);
+
+  return {
+    mesh: root,
+    ring,
+    disc,
+    update: (elapsed: number) => {
+      ring.rotation.z = elapsed * 2.2;
+      const pulse = 0.38 + 0.18 * Math.sin(elapsed * 6);
+      discMat.opacity = pulse;
+      signMesh.position.y = 3.72 + Math.sin(elapsed * 4) * 0.08;
+    },
+    dispose: () => disposables.forEach((d) => d.dispose()),
+  };
+}
+
 export function createSteelTollgate(stageNumber: number, gateTitle: string): TollgateRig {
   const root = new THREE.Group();
   const disposables: { dispose: () => void }[] = [];

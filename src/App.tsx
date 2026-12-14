@@ -3,6 +3,8 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
+  Dices,
+  Download,
   Flag,
   Gamepad2,
   LayoutGrid,
@@ -10,8 +12,10 @@ import {
   Play,
   RotateCcw,
   ShieldCheck,
+  Sparkles,
   Swords,
   WifiOff,
+  X,
 } from 'lucide-react';
 import { ArenaPlayView, DuelRunSummary, SoloRunSummary } from './components/ArenaPlayView';
 import { DuelSetupConfig, DuelSetupModal } from './components/DuelSetupModal';
@@ -19,12 +23,17 @@ import { HighwayRunner3D, StageBreachOutcome } from './components/HighwayRunner3
 import { MissionOutcomeView } from './components/MissionOutcomeView';
 import { ParentVaultModal } from './components/ParentVaultModal';
 import { SaveOrSpendHub, UpgradeKey } from './components/SaveOrSpendHub';
+import { SideHustleModal, SideHustleResolution } from './components/SideHustleModal';
 import { TeacherQuestionDrawer } from './components/TeacherQuestionDrawer';
 import { TopHudBar } from './components/TopHudBar';
 import { ZakaSchoolSelector } from './components/ZakaSchoolSelector';
 import { ZakaTurfMap } from './components/ZakaTurfMap';
 import { HIGHWAY_STAGES, stageToTerritory } from './data/highwayStages';
-import { ZAKA_PRIMARY_SCHOOLS, ZAKA_SECONDARY_AND_WARD_CREWS } from './data/schools';
+import {
+  ZAKA_PRIMARY_SCHOOLS,
+  ZAKA_SECONDARY_AND_WARD_CREWS,
+  isPrimarySchoolName,
+} from './data/schools';
 import {
   CHARACTER_TRACKS,
   HERO_BACKDROP_IMG,
@@ -45,6 +54,13 @@ import {
   Territory,
   ViewMode,
 } from './types/game';
+import {
+  OtaQuestionPack,
+  checkForOtaUpdate,
+  getCachedOtaQuestions,
+  getInstalledOtaVersion,
+  saveCachedOtaPack,
+} from './utils/otaUpdater';
 import { soundEngine } from './utils/soundEngine';
 import {
   DEFAULT_PROGRESS,
@@ -60,7 +76,7 @@ export default function App() {
   const [customQuestions, setCustomQuestions] = useState<Question[]>(() => loadCustomQuestions());
   const [selectedTerritoryId, setSelectedTerritoryId] = useState<string>(ZAKA_TERRITORIES[0].id);
   const [selectedStageNum, setSelectedStageNum] = useState<number>(() =>
-    Math.min(5, Math.max(1, loadProgress().unlockedStage))
+    Math.min(8, Math.max(1, loadProgress().unlockedStage))
   );
   const [viewMode, setViewMode] = useState<ViewMode>('highway');
   const [screen, setScreen] = useState<GameScreen>('LOBBY');
@@ -70,6 +86,7 @@ export default function App() {
   const [teacherOpen, setTeacherOpen] = useState<boolean>(false);
   const [duelModalOpen, setDuelModalOpen] = useState<boolean>(false);
   const [vaultOpen, setVaultOpen] = useState<boolean>(false);
+  const [sideHustleModalOpen, setSideHustleModalOpen] = useState<boolean>(false);
   const [vaultTierId, setVaultTierId] = useState<string | undefined>(undefined);
   const [confirmReset, setConfirmReset] = useState<boolean>(false);
 
@@ -93,6 +110,13 @@ export default function App() {
   const [soloSummary, setSoloSummary] = useState<SoloRunSummary | null>(null);
   const [duelSummary, setDuelSummary] = useState<DuelRunSummary | null>(null);
 
+  // Over-The-Air (OTA) Offline Question Pack state
+  const [otaVersion, setOtaVersion] = useState<string>(() => getInstalledOtaVersion());
+  const [otaQuestions, setOtaQuestions] = useState<Question[]>(() => getCachedOtaQuestions());
+  const [availableOtaPack, setAvailableOtaPack] = useState<OtaQuestionPack | null>(null);
+  const [otaChecking, setOtaChecking] = useState<boolean>(false);
+  const [otaStatusNote, setOtaStatusNote] = useState<string | null>(null);
+
   const isOnline = useOnlineStatus();
 
   useEffect(() => {
@@ -103,6 +127,61 @@ export default function App() {
   useEffect(() => {
     saveCustomQuestions(customQuestions);
   }, [customQuestions]);
+
+  const runOtaCheck = async (manual: boolean) => {
+    if (otaChecking) return;
+    setOtaChecking(true);
+    if (manual) setOtaStatusNote(null);
+    const result = await checkForOtaUpdate(otaVersion);
+    setOtaChecking(false);
+
+    if (result.status === 'update_available') {
+      setAvailableOtaPack(result.pack);
+      setOtaStatusNote(null);
+    } else if (manual && result.status === 'up_to_date') {
+      setOtaStatusNote(`Question Pack v${result.version} is up to date · 100% offline ready.`);
+      window.setTimeout(() => setOtaStatusNote(null), 4000);
+    } else if (manual && result.status === 'offline') {
+      setOtaStatusNote(`Offline — using cached Question Pack v${otaVersion}.`);
+      window.setTimeout(() => setOtaStatusNote(null), 4000);
+    }
+  };
+
+  useEffect(() => {
+    void runOtaCheck(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleApplyOtaUpdate = () => {
+    if (!availableOtaPack) return;
+    soundEngine.playCashPickup();
+    saveCachedOtaPack(availableOtaPack);
+    const nextPackQuestions = [...availableOtaPack.primary, ...availableOtaPack.secondary];
+    setOtaVersion(availableOtaPack.version);
+    setOtaQuestions(nextPackQuestions);
+
+    // Immediately refresh active queued questions if in Lobby or driving
+    const isPrimaryActive =
+      progress.selectedTrack === 'primary' ||
+      progress.schoolTier === 'primary' ||
+      isPrimarySchoolName(progress.crewName);
+    const effectiveTrack = isPrimaryActive ? 'primary' : progress.selectedTrack;
+    setBreachQuestions(
+      sampleQuestionsForTrack(effectiveTrack, 4, customQuestions, selectedStage.territoryId, {
+        schoolTier: isPrimaryActive ? 'primary' : progress.schoolTier,
+        crewName: progress.crewName,
+        otaQuestions: nextPackQuestions,
+      })
+    );
+
+    const installedVersion = availableOtaPack.version;
+    const totalCount = nextPackQuestions.length;
+    setAvailableOtaPack(null);
+    setOtaStatusNote(
+      `Updated to Question Pack v${installedVersion} (${totalCount} questions saved offline)!`
+    );
+    window.setTimeout(() => setOtaStatusNote(null), 5000);
+  };
 
   const selectedTerritory: Territory =
     ZAKA_TERRITORIES.find((t) => t.id === selectedTerritoryId) ?? ZAKA_TERRITORIES[0];
@@ -130,11 +209,21 @@ export default function App() {
   // Launch 3D Highway Chase Stage
   const launchHighwayStage = (stageNum: number) => {
     const stg = HIGHWAY_STAGES.find((s) => s.stageNumber === stageNum) ?? HIGHWAY_STAGES[0];
+    const isPrimaryActive =
+      progress.selectedTrack === 'primary' ||
+      progress.schoolTier === 'primary' ||
+      isPrimarySchoolName(progress.crewName);
+    const effectiveTrack = isPrimaryActive ? 'primary' : progress.selectedTrack;
     const qs = sampleQuestionsForTrack(
-      progress.selectedTrack,
+      effectiveTrack,
       4,
       customQuestions,
-      stg.territoryId
+      stg.territoryId,
+      {
+        schoolTier: isPrimaryActive ? 'primary' : progress.schoolTier,
+        crewName: progress.crewName,
+        otaQuestions,
+      }
     );
     setSelectedStageNum(stg.stageNumber);
     setBreachQuestions(qs);
@@ -170,6 +259,91 @@ export default function App() {
     }
   };
 
+  const handleHighwaySideHustleDisaster = (
+    cashPenalty: number,
+    reasonAutopsy: string,
+    finalizeBust: boolean
+  ) => {
+    if (finalizeBust) {
+      soundEngine.playBusted();
+      setProgress((prev) => ({ ...prev, wantedStars: 0 }));
+      setSoloSummary({
+        mode: 'solo',
+        territory: stageToTerritory(selectedStage),
+        correct: 0,
+        totalQuestions: 4,
+        cashEarned: 0,
+        repEarned: 0,
+        bestStreak: 0,
+        busted: true,
+        lastTrapAutopsy: reasonAutopsy,
+        missionMeta: {
+          kind: 'turf',
+          questionCount: 4,
+          sourceView: 'highway',
+        },
+      });
+      setScreen('BUSTED');
+      return;
+    }
+    setProgress((prev) => ({
+      ...prev,
+      bankroll: Math.max(0, prev.bankroll - cashPenalty),
+      wantedStars: Math.min(5, prev.wantedStars + 2),
+      totalAnswered: prev.totalAnswered + 1,
+    }));
+  };
+
+  const handleSideHustleResolve = ({ passed, hustle }: SideHustleResolution) => {
+    if (passed) {
+      setProgress((prev) => ({
+        ...prev,
+        bankroll: prev.bankroll + hustle.rewardCash,
+        respect: prev.respect + hustle.rewardRep,
+        missionsCompleted: prev.missionsCompleted + 1,
+        totalCorrect: prev.totalCorrect + 1,
+        totalAnswered: prev.totalAnswered + 1,
+      }));
+      return;
+    }
+
+    const nextStars = progress.wantedStars + 2;
+    if (nextStars >= 5) {
+      soundEngine.playBusted();
+      setProgress((prev) => ({
+        ...prev,
+        bankroll: Math.max(0, prev.bankroll - hustle.stakeCash),
+        wantedStars: 0,
+        totalAnswered: prev.totalAnswered + 1,
+      }));
+      setSideHustleModalOpen(false);
+      setSoloSummary({
+        mode: 'solo',
+        territory: stageToTerritory(selectedStage),
+        correct: 0,
+        totalQuestions: 1,
+        cashEarned: 0,
+        repEarned: 0,
+        bestStreak: 0,
+        busted: true,
+        lastTrapAutopsy: `${hustle.disasterStamp} — ${hustle.trapAutopsy}`,
+        missionMeta: {
+          kind: 'turf',
+          questionCount: 1,
+          sourceView: 'highway',
+        },
+      });
+      setScreen('BUSTED');
+    } else {
+      setProgress((prev) => ({
+        ...prev,
+        bankroll: Math.max(0, prev.bankroll - hustle.stakeCash),
+        wantedStars: nextStars,
+        totalAnswered: prev.totalAnswered + 1,
+      }));
+    }
+  };
+
   const handleHighwayStageComplete = (outcome: StageBreachOutcome) => {
     setProgress((prev) => {
       const nextOwned = { ...prev.ownedTerritories };
@@ -194,7 +368,7 @@ export default function App() {
         wantedStars: outcome.passed ? 0 : prev.wantedStars,
         ownedTerritories: nextOwned,
         unlockedStage: outcome.passed
-          ? Math.min(5, Math.max(prev.unlockedStage, outcome.stage.stageNumber + 1))
+          ? Math.min(8, Math.max(prev.unlockedStage, outcome.stage.stageNumber + 1))
           : prev.unlockedStage,
         clearedStages: nextCleared,
         grade7ClearedStages: nextGrade7Cleared,
@@ -212,11 +386,21 @@ export default function App() {
     questionCount: number,
     meta: ActiveMissionMeta
   ) => {
+    const isPrimaryActive =
+      progress.selectedTrack === 'primary' ||
+      progress.schoolTier === 'primary' ||
+      isPrimarySchoolName(progress.crewName);
+    const effectiveTrack = isPrimaryActive ? 'primary' : progress.selectedTrack;
     const qs = sampleQuestionsForTrack(
-      progress.selectedTrack,
+      effectiveTrack,
       questionCount,
       customQuestions,
-      territory.id
+      territory.id,
+      {
+        schoolTier: isPrimaryActive ? 'primary' : progress.schoolTier,
+        crewName: progress.crewName,
+        otaQuestions,
+      }
     );
     setActiveTerritory(territory);
     setActiveMissionMeta(meta);
@@ -244,10 +428,16 @@ export default function App() {
     setDuelConfig(config);
     setActiveTerritory(selectedTerritory);
     setDuelQuestionsP1(
-      sampleQuestionsForTrack(config.p1Track, 5, customQuestions, selectedTerritory.id)
+      sampleQuestionsForTrack(config.p1Track, 5, customQuestions, selectedTerritory.id, {
+        crewName: config.p1Name,
+        otaQuestions,
+      })
     );
     setDuelQuestionsP2(
-      sampleQuestionsForTrack(config.p2Track, 5, customQuestions, selectedTerritory.id)
+      sampleQuestionsForTrack(config.p2Track, 5, customQuestions, selectedTerritory.id, {
+        crewName: config.p2Name,
+        otaQuestions,
+      })
     );
     setPlayMode('duel');
     setSoloSummary(null);
@@ -474,6 +664,13 @@ export default function App() {
         respect={progress.respect}
         wantedStars={progress.wantedStars}
         muted={progress.muted}
+        otaChecking={otaChecking}
+        otaVersion={otaVersion}
+        hasOtaUpdate={Boolean(availableOtaPack)}
+        onCheckOtaUpdate={() => {
+          soundEngine.playClick();
+          void runOtaCheck(true);
+        }}
         onToggleMute={handleToggleMute}
         onGoHome={() => {
           soundEngine.playClick();
@@ -483,6 +680,64 @@ export default function App() {
       />
 
       <main className="flex-1 mx-auto w-full max-w-7xl px-3 py-4 sm:px-6 sm:py-6 space-y-5">
+        {/* GOLD OTA QUESTION PACK UPDATE BANNER */}
+        {availableOtaPack && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/70 bg-gradient-to-r from-amber-500/20 via-[#1E180C] to-amber-500/15 px-4 py-3 shadow-lg"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-black">
+                <Sparkles className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-amber-200">
+                  New Question Pack Available (v{availableOtaPack.version})
+                </div>
+                <div className="text-xs text-slate-300 truncate">
+                  {availableOtaPack.primary.length} Grade 7 &amp; {availableOtaPack.secondary.length}{' '}
+                  Secondary/Adult questions ready to save offline.
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleApplyOtaUpdate}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 py-1.5 text-xs sm:text-sm font-extrabold text-black transition hover:bg-amber-400 active:scale-[0.98]"
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                <span>Update Now</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setAvailableOtaPack(null)}
+                aria-label="Dismiss question pack update banner"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-[#0B0E14]/80 text-slate-300 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {otaStatusNote && (
+          <div
+            role="status"
+            className="flex items-center justify-between gap-2 rounded-lg border border-emerald-400/40 bg-emerald-500/12 px-4 py-2 text-xs font-semibold text-emerald-200"
+          >
+            <span>{otaStatusNote}</span>
+            <button
+              type="button"
+              onClick={() => setOtaStatusNote(null)}
+              aria-label="Close status notice"
+              className="text-emerald-300 hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
         {screen === 'LOBBY' && (
           <>
             {/* MODE SWITCHER & TEACHER / DUEL BAR */}
@@ -527,6 +782,17 @@ export default function App() {
                     Offline
                   </span>
                 )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setSideHustleModalOpen(true);
+                  }}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-purple-400/50 bg-purple-500/15 px-3 py-1.5 text-xs font-semibold text-purple-200 transition hover:bg-purple-500/25 whitespace-nowrap"
+                >
+                  <Dices className="h-3.5 w-3.5 text-purple-300" aria-hidden="true" />
+                  <span>🎲 High-Risk Side Hustles</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -596,8 +862,8 @@ export default function App() {
 
                         <p className="max-w-2xl text-sm sm:text-base text-slate-200 leading-relaxed">
                           Blast down the 3-lane Masvingo sunset highway in your custom-liveried Zaka
-                          pickup. Dodge red Exam Traps &amp; Scam Spikes, smash Cash Crates, and
-                          breach all 5 Steel Graduation Tollgates.
+                          pickup. Dodge red Exam Traps, dive into Purple Side Hustle Portals for 2X
+                          payouts, and breach all 8 Steel Graduation Tollgates.
                         </p>
 
                         <div className="pt-1 flex flex-wrap items-center gap-3">
@@ -611,6 +877,18 @@ export default function App() {
                           >
                             <Play className="h-5 w-5 fill-black" aria-hidden="true" />
                             <span>Drive {selectedStage.name}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setSideHustleModalOpen(true);
+                            }}
+                            className="inline-flex min-h-[50px] items-center justify-center gap-2 rounded-lg border border-purple-400/60 bg-purple-600/25 px-4 py-3 text-xs sm:text-sm font-extrabold text-purple-200 shadow-lg shadow-purple-500/15 transition hover:bg-purple-600/40 active:scale-[0.98] whitespace-nowrap"
+                          >
+                            <Dices className="h-4 w-4 text-purple-300" aria-hidden="true" />
+                            <span>🎲 High-Risk Side Hustles</span>
                           </button>
 
                           <div className="rounded-lg border border-white/15 bg-[#0B0E14]/85 px-3.5 py-2 text-xs text-slate-300">
@@ -638,7 +916,7 @@ export default function App() {
                           <div className="text-right font-mono-num">
                             <div className="text-xs text-slate-400">Stages Cleared</div>
                             <div className="text-lg font-bold text-emerald-400">
-                              {progress.clearedStages.length}/5
+                              {progress.clearedStages.length}/8
                             </div>
                           </div>
                         </div>
@@ -659,18 +937,39 @@ export default function App() {
                             setProgress((prev) => ({
                               ...prev,
                               schoolTier: tier,
+                              selectedTrack:
+                                tier === 'primary'
+                                  ? 'primary'
+                                  : prev.selectedTrack === 'primary'
+                                  ? 'olevel'
+                                  : prev.selectedTrack,
                               crewName:
                                 tier === 'primary' &&
-                                ZAKA_SECONDARY_AND_WARD_CREWS.includes(prev.crewName)
+                                (ZAKA_SECONDARY_AND_WARD_CREWS.includes(prev.crewName) ||
+                                  !isPrimarySchoolName(prev.crewName))
                                   ? 'Jerera Primary'
                                   : tier === 'secondary' &&
-                                    ZAKA_PRIMARY_SCHOOLS.includes(prev.crewName)
+                                    (ZAKA_PRIMARY_SCHOOLS.includes(prev.crewName) ||
+                                      isPrimarySchoolName(prev.crewName))
                                   ? "St. Anthony's High"
                                   : prev.crewName,
                             }))
                           }
                           onSelectSchool={(name) =>
-                            setProgress((prev) => ({ ...prev, crewName: name }))
+                            setProgress((prev) => {
+                              const pickedPrimary =
+                                prev.schoolTier === 'primary' || isPrimarySchoolName(name);
+                              return {
+                                ...prev,
+                                crewName: name,
+                                schoolTier: pickedPrimary ? 'primary' : 'secondary',
+                                selectedTrack: pickedPrimary
+                                  ? 'primary'
+                                  : prev.selectedTrack === 'primary'
+                                  ? 'olevel'
+                                  : prev.selectedTrack,
+                              };
+                            })
                           }
                         />
 
@@ -678,26 +977,26 @@ export default function App() {
                           <div className="rounded-lg border border-sky-400/35 bg-sky-500/10 px-3 py-2 text-xs text-sky-200 flex items-center justify-between">
                             <span className="font-semibold">Grade 7 Graduation Progress</span>
                             <span className="font-mono-num font-bold text-sky-300">
-                              {progress.grade7ClearedStages.length}/5 Gates
+                              {progress.grade7ClearedStages.length}/8 Gates
                             </span>
                           </div>
                         )}
                       </div>
                     </div>
 
-                    {/* 5 PROGRESSIVE HIGHWAY STAGES */}
+                    {/* 8 PROGRESSIVE HIGHWAY STAGES */}
                     <div className="space-y-2">
                       <div className="flex items-center justify-between text-xs font-semibold text-slate-300">
                         <span className="inline-flex items-center gap-1.5 uppercase tracking-wider text-amber-300">
                           <Flag className="h-3.5 w-3.5" aria-hidden="true" />
-                          5-Stage Highway Progression (No Pass, No Graduation)
+                          8-Stage Highway Progression (No Pass, No Graduation)
                         </span>
                         <span className="font-mono-num text-slate-400">
-                          Unlocked: {progress.unlockedStage}/5
+                          Unlocked: {progress.unlockedStage}/8
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
                         {HIGHWAY_STAGES.map((stg) => {
                           const unlocked = stg.stageNumber <= progress.unlockedStage;
                           const cleared = progress.clearedStages.includes(stg.stageNumber);
@@ -812,18 +1111,39 @@ export default function App() {
                         setProgress((prev) => ({
                           ...prev,
                           schoolTier: tier,
+                          selectedTrack:
+                            tier === 'primary'
+                              ? 'primary'
+                              : prev.selectedTrack === 'primary'
+                              ? 'olevel'
+                              : prev.selectedTrack,
                           crewName:
                             tier === 'primary' &&
-                            ZAKA_SECONDARY_AND_WARD_CREWS.includes(prev.crewName)
+                            (ZAKA_SECONDARY_AND_WARD_CREWS.includes(prev.crewName) ||
+                              !isPrimarySchoolName(prev.crewName))
                               ? 'Jerera Primary'
                               : tier === 'secondary' &&
-                                ZAKA_PRIMARY_SCHOOLS.includes(prev.crewName)
+                                (ZAKA_PRIMARY_SCHOOLS.includes(prev.crewName) ||
+                                  isPrimarySchoolName(prev.crewName))
                               ? "St. Anthony's High"
                               : prev.crewName,
                         }))
                       }
                       onSelectSchool={(name) =>
-                        setProgress((prev) => ({ ...prev, crewName: name }))
+                        setProgress((prev) => {
+                          const pickedPrimary =
+                            prev.schoolTier === 'primary' || isPrimarySchoolName(name);
+                          return {
+                            ...prev,
+                            crewName: name,
+                            schoolTier: pickedPrimary ? 'primary' : 'secondary',
+                            selectedTrack: pickedPrimary
+                              ? 'primary'
+                              : prev.selectedTrack === 'primary'
+                              ? 'olevel'
+                              : prev.selectedTrack,
+                          };
+                        })
                       }
                     />
 
@@ -891,15 +1211,25 @@ export default function App() {
                       onClick={() => {
                         soundEngine.playClick();
                         setProgress((prev) => {
-                          const switchingToPrimary =
-                            isPrimaryTrack &&
-                            prev.schoolTier !== 'primary' &&
-                            ZAKA_SECONDARY_AND_WARD_CREWS.includes(prev.crewName);
+                          if (isPrimaryTrack) {
+                            const needsPrimaryName =
+                              prev.schoolTier !== 'primary' ||
+                              ZAKA_SECONDARY_AND_WARD_CREWS.includes(prev.crewName) ||
+                              !isPrimarySchoolName(prev.crewName);
+                            return {
+                              ...prev,
+                              selectedTrack: 'primary',
+                              schoolTier: 'primary',
+                              ...(needsPrimaryName ? { crewName: 'Jerera Primary' } : {}),
+                            };
+                          }
+                          const needsSecondaryName =
+                            prev.schoolTier === 'primary' || isPrimarySchoolName(prev.crewName);
                           return {
                             ...prev,
                             selectedTrack: track.id,
-                            ...(isPrimaryTrack ? { schoolTier: 'primary' as const } : {}),
-                            ...(switchingToPrimary ? { crewName: 'Jerera Primary' } : {}),
+                            schoolTier: 'secondary',
+                            ...(needsSecondaryName ? { crewName: "St. Anthony's High" } : {}),
                           };
                         });
                       }}
@@ -907,11 +1237,28 @@ export default function App() {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
                           soundEngine.playClick();
-                          setProgress((prev) => ({
-                            ...prev,
-                            selectedTrack: track.id,
-                            ...(isPrimaryTrack ? { schoolTier: 'primary' as const } : {}),
-                          }));
+                          setProgress((prev) => {
+                            if (isPrimaryTrack) {
+                              const needsPrimaryName =
+                                prev.schoolTier !== 'primary' ||
+                                ZAKA_SECONDARY_AND_WARD_CREWS.includes(prev.crewName) ||
+                                !isPrimarySchoolName(prev.crewName);
+                              return {
+                                ...prev,
+                                selectedTrack: 'primary',
+                                schoolTier: 'primary',
+                                ...(needsPrimaryName ? { crewName: 'Jerera Primary' } : {}),
+                              };
+                            }
+                            const needsSecondaryName =
+                              prev.schoolTier === 'primary' || isPrimarySchoolName(prev.crewName);
+                            return {
+                              ...prev,
+                              selectedTrack: track.id,
+                              schoolTier: 'secondary',
+                              ...(needsSecondaryName ? { crewName: "St. Anthony's High" } : {}),
+                            };
+                          });
                         }
                       }}
                       className={`group flex cursor-pointer flex-col overflow-hidden rounded-xl border text-left transition duration-150 focus-visible:outline-2 focus-visible:outline-amber-400 ${
@@ -975,6 +1322,10 @@ export default function App() {
                                     selectedTrack: 'primary',
                                     primaryGender: 'female',
                                     schoolTier: 'primary',
+                                    ...(prev.schoolTier !== 'primary' ||
+                                    !isPrimarySchoolName(prev.crewName)
+                                      ? { crewName: 'Jerera Primary' }
+                                      : {}),
                                   }));
                                 }}
                                 className={`rounded px-2 py-1 text-[11px] font-bold transition ${
@@ -995,6 +1346,10 @@ export default function App() {
                                     selectedTrack: 'primary',
                                     primaryGender: 'male',
                                     schoolTier: 'primary',
+                                    ...(prev.schoolTier !== 'primary' ||
+                                    !isPrimarySchoolName(prev.crewName)
+                                      ? { crewName: 'Jerera Primary' }
+                                      : {}),
                                   }));
                                 }}
                                 className={`rounded px-2 py-1 text-[11px] font-bold transition ${
@@ -1055,7 +1410,7 @@ export default function App() {
           <HighwayRunner3D
             key={highwayKey}
             stage={selectedStage}
-            hasNextStage={selectedStage.stageNumber < 5}
+            hasNextStage={selectedStage.stageNumber < 8}
             selectedTrack={progress.selectedTrack}
             primaryGender={progress.primaryGender}
             grade7ClearedCount={progress.grade7ClearedStages.length}
@@ -1063,6 +1418,7 @@ export default function App() {
             crewName={progress.crewName}
             totalBankroll={progress.bankroll}
             totalRespect={progress.respect}
+            totalWantedStars={progress.wantedStars}
             ownedCount={ownedCount}
             breachQuestions={breachQuestions}
             onCollectCash={(amount) =>
@@ -1076,9 +1432,10 @@ export default function App() {
                 'You hit 5 Wanted Stars (★★★★★) from Exam Trap Barricades & Scam Spikes! Watch the 3 lanes ahead.'
               )
             }
+            onSideHustleDisaster={handleHighwaySideHustleDisaster}
             onQuizWrongAnswer={(autopsy) => handleHighwayWantedIncrement(autopsy)}
             onStageComplete={handleHighwayStageComplete}
-            onNextStage={() => launchHighwayStage(Math.min(5, selectedStage.stageNumber + 1))}
+            onNextStage={() => launchHighwayStage(Math.min(8, selectedStage.stageNumber + 1))}
             onRetryStage={() => launchHighwayStage(selectedStage.stageNumber)}
             onExitToGarage={() => setScreen('LOBBY')}
           />
@@ -1194,6 +1551,20 @@ export default function App() {
         onRedeemTvMinutes={handleRedeemTvMinutes}
         onUpdateVaultTimer={handleUpdateVaultTimer}
         onChangeParentPin={handleChangeParentPin}
+      />
+
+      {/* High-Risk Side Hustles Modal */}
+      <SideHustleModal
+        isOpen={sideHustleModalOpen}
+        isPrimary={
+          progress.selectedTrack === 'primary' ||
+          progress.schoolTier === 'primary' ||
+          isPrimarySchoolName(progress.crewName)
+        }
+        bankroll={progress.bankroll}
+        wantedStars={progress.wantedStars}
+        onClose={() => setSideHustleModalOpen(false)}
+        onResolve={handleSideHustleResolve}
       />
     </div>
   );

@@ -100,7 +100,7 @@ export const SaveOrSpendHub: React.FC<SaveOrSpendHubProps> = ({
                 Bank &amp; Invest · Pickup Workshop
               </h3>
               <p className="text-xs text-slate-400">
-                Ward Access: Stage {unlockedStage}/5 · Upgrades apply visibly to your 3D truck
+                Ward Access: Stage {unlockedStage}/8 · Upgrades apply visibly to your 3D truck
               </p>
             </div>
             <span className="font-mono-num text-xs font-semibold text-amber-300">

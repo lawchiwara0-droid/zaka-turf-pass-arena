@@ -85,3 +85,10 @@ export const ZAKA_SECONDARY_AND_WARD_CREWS: string[] = [
   'Chinorumba Valley',
   'Bota & Govo Ward',
 ];
+
+export function isPrimarySchoolName(name: string): boolean {
+  const trimmed = name.trim();
+  if (!trimmed) return false;
+  if (ZAKA_PRIMARY_SCHOOLS.includes(trimmed)) return true;
+  return /\bprimary\b/i.test(trimmed);
+}

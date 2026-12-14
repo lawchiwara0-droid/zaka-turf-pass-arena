@@ -1,6 +1,7 @@
 import { BUILTIN_QUESTIONS } from '../data/questions';
+import { isPrimarySchoolName } from '../data/schools';
 import { getRankTitle } from '../data/territories';
-import { PlayerProgress, Question, TrackId } from '../types/game';
+import { PlayerProgress, Question, SchoolTier, TrackId } from '../types/game';
 
 const PROGRESS_KEY = 'zaka_turf_progress_v1';
 const CUSTOM_QUESTIONS_KEY = 'zaka_turf_custom_questions_v1';
@@ -57,6 +58,11 @@ export function loadProgress(): PlayerProgress {
     if (!raw) return DEFAULT_PROGRESS;
     const parsed = JSON.parse(raw) as Partial<PlayerProgress> & { selectedGender?: string };
     const { selectedGender: _legacyGender, ...rest } = parsed;
+    const rawCrew = typeof parsed.crewName === 'string' ? parsed.crewName : DEFAULT_PROGRESS.crewName;
+    const isPrimarySaved =
+      parsed.selectedTrack === 'primary' ||
+      parsed.schoolTier === 'primary' ||
+      isPrimarySchoolName(rawCrew);
     return {
       ...DEFAULT_PROGRESS,
       ...rest,
@@ -69,7 +75,11 @@ export function loadProgress(): PlayerProgress {
       grade7ClearedStages: Array.isArray(parsed.grade7ClearedStages)
         ? parsed.grade7ClearedStages
         : [],
-      schoolTier: parsed.schoolTier === 'primary' ? 'primary' : 'secondary',
+      schoolTier: isPrimarySaved ? 'primary' : 'secondary',
+      selectedTrack: isPrimarySaved
+        ? 'primary'
+        : parsed.selectedTrack ?? DEFAULT_PROGRESS.selectedTrack,
+      crewName: isPrimarySaved && !isPrimarySchoolName(rawCrew) ? 'Jerera Primary' : rawCrew,
       primaryGender: parsed.primaryGender === 'male' ? 'male' : 'female',
       rigUpgrades: {
         engineLevel: Math.min(3, Math.max(1, parsed.rigUpgrades?.engineLevel ?? 1)),
@@ -139,28 +149,83 @@ function shuffle<T>(arr: T[]): T[] {
   return copy;
 }
 
+export function isPrimaryQuestion(q: Question): boolean {
+  return q.level === 'primary' || q.role === 'primary' || q.track === 'primary';
+}
+
+function deduplicateById(questions: Question[]): Question[] {
+  const seen = new Set<string>();
+  const out: Question[] = [];
+  for (const q of questions) {
+    if (seen.has(q.id)) continue;
+    seen.add(q.id);
+    out.push(q);
+  }
+  return out;
+}
+
 export function sampleQuestionsForTrack(
   track: TrackId,
   count: number,
   customQuestions: Question[],
-  territoryId?: string
+  territoryId?: string,
+  options?: { schoolTier?: SchoolTier; crewName?: string; otaQuestions?: Question[] }
 ): Question[] {
-  const trackCustom = shuffle(customQuestions.filter((q) => q.track === track));
+  const strictPrimary =
+    track === 'primary' ||
+    options?.schoolTier === 'primary' ||
+    (options?.crewName ? isPrimarySchoolName(options.crewName) : false);
+
+  const otaQuestions = options?.otaQuestions ?? [];
+  const mergedPool = deduplicateById([...customQuestions, ...otaQuestions, ...BUILTIN_QUESTIONS]).map(
+    (q) => ({
+      ...q,
+      level:
+        q.level ??
+        (isPrimaryQuestion(q) ? 'primary' : q.track === 'olevel' ? 'secondary' : 'adult'),
+    })
+  );
+
+  if (strictPrimary) {
+    const primaryOnly = mergedPool.filter((q) => q.level === 'primary');
+    const primaryCustom = shuffle(primaryOnly.filter((q) => q.isCustom));
+    const landmarkPrimary = territoryId
+      ? shuffle(primaryOnly.filter((q) => !q.isCustom && q.territoryId === territoryId))
+      : [];
+    const otherPrimary = shuffle(
+      primaryOnly.filter((q) => !q.isCustom && (!territoryId || q.territoryId !== territoryId))
+    );
+    const primaryPool = [...primaryCustom, ...landmarkPrimary, ...otherPrimary];
+    if (primaryPool.length >= count || primaryPool.length === 0) {
+      return primaryPool.slice(0, count);
+    }
+    // Never fall back to secondary/adult questions for a Primary player or Primary School
+    const padded: Question[] = [...primaryPool];
+    while (padded.length < count) {
+      padded.push(...shuffle(primaryPool));
+    }
+    return padded.slice(0, count);
+  }
+
+  const nonPrimaryPool = mergedPool.filter((q) => q.level !== 'primary');
+  const matchesTrack = (q: Question) => q.track === track || q.role === track;
+
+  const trackCustom = shuffle(nonPrimaryPool.filter((q) => q.isCustom && matchesTrack(q)));
   const landmarkBuiltin = territoryId
     ? shuffle(
-        BUILTIN_QUESTIONS.filter((q) => q.track === track && q.territoryId === territoryId)
+        nonPrimaryPool.filter((q) => !q.isCustom && matchesTrack(q) && q.territoryId === territoryId)
       )
     : [];
   const otherTrackBuiltin = shuffle(
-    BUILTIN_QUESTIONS.filter(
-      (q) => q.track === track && (!territoryId || q.territoryId !== territoryId)
+    nonPrimaryPool.filter(
+      (q) => !q.isCustom && matchesTrack(q) && (!territoryId || q.territoryId !== territoryId)
     )
   );
   const combined = [...trackCustom, ...landmarkBuiltin, ...otherTrackBuiltin];
   if (combined.length >= count) {
     return combined.slice(0, count);
   }
-  const fallback = shuffle(BUILTIN_QUESTIONS.filter((q) => q.track !== track));
+  const fallback = shuffle(nonPrimaryPool.filter((q) => q.track !== track));
   return [...combined, ...fallback].slice(0, count);
 }
 
@@ -206,7 +271,7 @@ export function buildWhatsAppVictoryFlex(params: {
     const g7Count = params.grade7ClearedCount ?? 0;
     const passed = accuracy >= 50;
     const headline =
-      passed && g7Count >= 5
+      passed && g7Count >= 8
         ? `*GRADE 7 GRADUATED! UNITS 1–5 PASS!*`
         : passed
         ? `*GRADE 7 PROMOTION PASS (GRADE C / UNITS 1–5)!*`
@@ -217,7 +282,7 @@ export function buildWhatsAppVictoryFlex(params: {
       `Game: *Zaka Pass Highway — Junior Scholar (Grade 7)*`,
       `Scholar: *${heroLabel}*`,
       `Primary School: *${params.crewName}*`,
-      `Tollgate: *${params.territoryName}* (${g7Count}/5 Grade 7 Gates)`,
+      `Tollgate: *${params.territoryName}* (${g7Count}/8 Grade 7 Gates)`,
       `Score: *${params.correct}/${params.totalQuestions}* (${accuracy}%) · Best Streak: ${params.bestStreak}x`,
       `Haul: +$${params.cashEarned} | +${params.repEarned} REP`,
       `Rank: *${rank}* ($${params.totalBankroll} Bankroll · ${params.totalRespect} REP)`,
