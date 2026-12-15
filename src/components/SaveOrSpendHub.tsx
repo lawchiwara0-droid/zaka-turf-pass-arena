@@ -1,6 +1,8 @@
 import React from 'react';
-import { Coins, Lock, ShieldCheck, Sun, Tv, Wrench, Zap } from 'lucide-react';
-import { ParentVaultState, RigUpgrades } from '../types/game';
+import { Car, Check, Coins, Lock, ShieldCheck, Sun, Tv, Wrench, Zap } from 'lucide-react';
+import { GARAGE_FLEET, getVehicleSpec } from '../data/fleet';
+import { ParentVaultState, RigUpgrades, VehicleId } from '../types/game';
+import { getFleetVehicleSprite, usePhotorealFleet, usePhotorealSprites } from '../utils/photorealAssets';
 import { soundEngine } from '../utils/soundEngine';
 
 export type UpgradeKey = keyof RigUpgrades;
@@ -40,9 +42,14 @@ export const TV_REWARD_TIERS = [
 interface SaveOrSpendHubProps {
   bankroll: number;
   investedCoins: number;
+  selectedVehicle: VehicleId;
+  unlockedVehicles: VehicleId[];
   rigUpgrades: RigUpgrades;
   parentVault: ParentVaultState;
   unlockedStage: number;
+  onSelectVehicle: (vehicleId: VehicleId) => void;
+  onUnlockVehicle: (vehicleId: VehicleId, cost: number, title: string) => void;
+  onOpenGarageModal: () => void;
   onBuyUpgrade: (key: UpgradeKey, cost: number, title: string) => void;
   onOpenParentVault: (preselectedTierId?: string) => void;
 }
@@ -50,12 +57,21 @@ interface SaveOrSpendHubProps {
 export const SaveOrSpendHub: React.FC<SaveOrSpendHubProps> = ({
   bankroll,
   investedCoins,
+  selectedVehicle,
+  unlockedVehicles,
   rigUpgrades,
   parentVault,
   unlockedStage,
+  onSelectVehicle,
+  onUnlockVehicle,
+  onOpenGarageModal,
   onBuyUpgrade,
   onOpenParentVault,
 }) => {
+  const photoreal = usePhotorealSprites();
+  const fleetSprites = usePhotorealFleet();
+  const activeVehicleSpec = getVehicleSpec(selectedVehicle);
+
   const renderUpgradeIcon = (key: UpgradeKey) => {
     if (key === 'engineLevel') return <Zap className="h-4 w-4 text-amber-400 shrink-0" aria-hidden="true" />;
     if (key === 'suspensionLevel') return <Wrench className="h-4 w-4 text-sky-400 shrink-0" aria-hidden="true" />;
@@ -97,16 +113,138 @@ export const SaveOrSpendHub: React.FC<SaveOrSpendHubProps> = ({
           <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
             <div>
               <h3 className="font-display text-xl font-bold tracking-wide text-[#F4F1EA]">
-                Bank &amp; Invest · Pickup Workshop
+                Bank &amp; Invest · Garage Fleet &amp; Pickup Workshop
               </h3>
               <p className="text-xs text-slate-400">
-                Ward Access: Stage {unlockedStage}/8 · Upgrades apply visibly to your 3D truck
+                Active Ride: <strong className="text-amber-300">{activeVehicleSpec.name}</strong> · Stage {unlockedStage}/8
               </p>
             </div>
-            <span className="font-mono-num text-xs font-semibold text-amber-300">
-              Lv {rigUpgrades.engineLevel + rigUpgrades.suspensionLevel + rigUpgrades.solarBoosterLevel}/9 Power
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="font-mono-num text-xs font-semibold text-amber-300">
+                Lv {rigUpgrades.engineLevel + rigUpgrades.suspensionLevel + rigUpgrades.solarBoosterLevel}/9
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onOpenGarageModal();
+                }}
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-amber-400/45 bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-200 hover:bg-amber-500/25 whitespace-nowrap"
+              >
+                <Car className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Full Garage ({unlockedVehicles.length}/5)</span>
+              </button>
+            </div>
           </div>
+
+          {/* 5-Vehicle Fleet Strip */}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            {GARAGE_FLEET.map((v) => {
+              const unlocked = unlockedVehicles.includes(v.id);
+              const isSelected = selectedVehicle === v.id;
+              const canAfford = bankroll >= v.unlockCost;
+              const sprite = getFleetVehicleSprite(fleetSprites, v.id);
+
+              return (
+                <button
+                  key={v.id}
+                  type="button"
+                  disabled={!unlocked && !canAfford}
+                  onClick={() => {
+                    if (unlocked) {
+                      soundEngine.playClick();
+                      onSelectVehicle(v.id);
+                    } else if (canAfford) {
+                      soundEngine.playCashPickup();
+                      onUnlockVehicle(v.id, v.unlockCost, v.name);
+                    }
+                  }}
+                  className={`flex flex-col items-center justify-between rounded-lg border p-2 text-center transition ${
+                    isSelected
+                      ? 'border-amber-400 bg-amber-500/18'
+                      : unlocked
+                      ? 'border-white/15 bg-[#0B0E14] hover:border-white/35'
+                      : canAfford
+                      ? 'border-emerald-400/50 bg-[#0B0E14] hover:border-emerald-400'
+                      : 'border-white/5 bg-[#0B0E14]/60 opacity-65 cursor-not-allowed'
+                  }`}
+                >
+                  <div className="flex flex-col items-center justify-end h-12 w-full">
+                    {sprite ? (
+                      <>
+                        <img
+                          src={sprite.dataUrl}
+                          alt={v.name}
+                          className="relative z-10 max-h-10 w-auto object-contain"
+                        />
+                        <span className="h-1 w-12 rounded-[50%] bg-black/80 blur-[2px] -mt-1" />
+                      </>
+                    ) : (
+                      <Car className="h-6 w-6 text-slate-500" aria-hidden="true" />
+                    )}
+                  </div>
+                  <div className="mt-1.5 w-full">
+                    <div className="truncate text-[10px] font-bold text-[#F4F1EA]">
+                      {v.id === 'pickup'
+                        ? '4x4 Pickup'
+                        : v.id === 'sedan'
+                        ? 'Mushikashika'
+                        : v.id === 'kombi'
+                        ? 'Zaka Kombi'
+                        : v.id === 'suv'
+                        ? 'Exec 4x4 SUV'
+                        : 'Cargo Lorry'}
+                    </div>
+                    <div className="font-mono-num text-[10px] font-semibold mt-0.5">
+                      {isSelected ? (
+                        <span className="inline-flex items-center gap-0.5 text-amber-300">
+                          <Check className="h-2.5 w-2.5" aria-hidden="true" />
+                          Active
+                        </span>
+                      ) : unlocked ? (
+                        <span className="text-emerald-400">Drive</span>
+                      ) : (
+                        <span className={canAfford ? 'text-amber-300' : 'text-slate-500'}>
+                          Unlock ${v.unlockCost}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {photoreal && (
+            <div className="grid grid-cols-2 gap-3 rounded-lg border border-white/10 bg-gradient-to-b from-[#171e2b] via-[#121722] to-[#0a0d12] p-3">
+              <div className="flex flex-col items-center justify-end">
+                <div className="relative flex flex-col items-center pt-1 pb-1">
+                  <img
+                    src={photoreal.front34.dataUrl}
+                    alt="Zaka 4x4 Double-Cab Front 3/4"
+                    className="relative z-10 h-24 sm:h-28 w-auto object-contain drop-shadow-[0_6px_8px_rgba(0,0,0,0.6)]"
+                  />
+                  <div className="h-2.5 w-36 rounded-[50%] bg-black/80 blur-[5px] -mt-2.5" />
+                </div>
+                <span className="mt-1 font-mono-num text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Front 3/4 · Turbo Lv {rigUpgrades.engineLevel}
+                </span>
+              </div>
+              <div className="flex flex-col items-center justify-end">
+                <div className="relative flex flex-col items-center pt-1 pb-1">
+                  <img
+                    src={photoreal.rear34.dataUrl}
+                    alt="Zaka 4x4 Double-Cab Rear 3/4"
+                    className="relative z-10 h-24 sm:h-28 w-auto object-contain drop-shadow-[0_6px_8px_rgba(0,0,0,0.6)]"
+                  />
+                  <div className="h-2.5 w-36 rounded-[50%] bg-black/80 blur-[5px] -mt-2.5" />
+                </div>
+                <span className="mt-1 font-mono-num text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Rear 3/4 · Susp Lv {rigUpgrades.suspensionLevel}
+                </span>
+              </div>
+            </div>
+          )}
 
           <div className="space-y-2.5">
             {RIG_UPGRADE_SPECS.map((spec) => {

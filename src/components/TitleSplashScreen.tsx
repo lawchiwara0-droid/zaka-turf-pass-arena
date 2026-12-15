@@ -10,22 +10,33 @@ import {
   VolumeX,
   Zap,
 } from 'lucide-react';
-import { HERO_BACKDROP_IMG } from '../data/territories';
 import { PWAInstallState } from '../hooks/usePWAInstall';
 import {
+  createCartoonSkyDome,
   createHighwayEnvironment,
   createHighwayPickupTruck,
+  createPhotorealHorizonBackdrop,
+  createPhotorealVehicleRig,
+  PhotorealHorizonRig,
 } from '../three/highwayModels';
-import { AvatarGender, RigUpgrades, TrackId } from '../types/game';
+import { AvatarGender, RigUpgrades, TrackId, VehicleId } from '../types/game';
 import {
   OfflineExportResult,
   exportStandaloneOfflineHtml,
 } from '../utils/offlineHtmlExporter';
+import {
+  getFleetVehicleSprite,
+  loadPhotorealFleetSprites,
+  loadPhotorealHorizonCanvas,
+  loadPhotorealPickupSprites,
+  PHOTOREAL_HIGHWAY_BACKDROP_SRC,
+} from '../utils/photorealAssets';
 import { soundEngine } from '../utils/soundEngine';
 
 interface TitleSplashScreenProps {
   selectedTrack: TrackId;
   primaryGender: AvatarGender;
+  selectedVehicle?: VehicleId;
   rigUpgrades: RigUpgrades;
   crewName: string;
   muted: boolean;
@@ -53,6 +64,7 @@ function detectSoftwareWebGL(): { supported: boolean; isSoftware: boolean } {
 export const TitleSplashScreen: React.FC<TitleSplashScreenProps> = ({
   selectedTrack,
   primaryGender,
+  selectedVehicle = 'pickup',
   rigUpgrades,
   crewName,
   muted,
@@ -100,12 +112,14 @@ export const TitleSplashScreen: React.FC<TitleSplashScreenProps> = ({
   const propsRef = useRef({
     selectedTrack,
     primaryGender,
+    selectedVehicle,
     rigUpgrades,
     crewName,
   });
   propsRef.current = {
     selectedTrack,
     primaryGender,
+    selectedVehicle,
     rigUpgrades,
     crewName,
   };
@@ -131,7 +145,7 @@ export const TitleSplashScreen: React.FC<TitleSplashScreenProps> = ({
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.05;
     renderer.shadowMap.enabled = !isSoftware;
     if (!isSoftware) {
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -152,8 +166,11 @@ export const TitleSplashScreen: React.FC<TitleSplashScreenProps> = ({
     renderer.domElement.addEventListener('webglcontextrestored', onRestored);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x47281b);
-    scene.fog = new THREE.FogExp2(0x47281b, 0.0074);
+    scene.background = new THREE.Color(0xc7956d);
+    scene.fog = new THREE.FogExp2(0xc7956d, 0.0048);
+
+    const skyDome = createCartoonSkyDome();
+    scene.add(skyDome.mesh);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
@@ -162,11 +179,11 @@ export const TitleSplashScreen: React.FC<TitleSplashScreenProps> = ({
     roomEnv.dispose();
     pmrem.dispose();
 
-    const hemi = new THREE.HemisphereLight(0xfed7aa, 0x452718, 0.92);
+    const hemi = new THREE.HemisphereLight(0x9fb8d1, 0x6b3d24, 0.85);
     scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xffcb78, 2.5);
-    sun.position.set(22, 20, -48);
+    const sun = new THREE.DirectionalLight(0xffe1b3, 2.75);
+    sun.position.set(22, 22, -48);
     sun.castShadow = !isSoftware;
     if (!isSoftware) {
       sun.shadow.mapSize.set(1024, 1024);
@@ -179,24 +196,30 @@ export const TitleSplashScreen: React.FC<TitleSplashScreenProps> = ({
       sun.shadow.camera.bottom = -d;
       sun.shadow.bias = -0.0005;
       sun.shadow.normalBias = 0.02;
+      sun.shadow.radius = 2.5;
     }
     scene.add(sun);
 
-    // Golden-hour horizon sun disc + halo
-    const sunDiscGeo = new THREE.CircleGeometry(18, 24);
-    const sunDiscMat = new THREE.MeshBasicMaterial({ color: 0xfdba74, fog: false });
-    const sunDisc = new THREE.Mesh(sunDiscGeo, sunDiscMat);
-    sunDisc.position.set(16, 18, -195);
-
-    const sunHaloGeo = new THREE.RingGeometry(18, 31, 28);
-    const sunHaloMat = new THREE.MeshBasicMaterial({
-      color: 0xf97316,
-      transparent: true,
-      opacity: 0.36,
+    // Grounded golden-hour horizon sun disc + subtle atmospheric haze halo
+    const sunDiscGeo = new THREE.CircleGeometry(13, 24);
+    const sunDiscMat = new THREE.MeshBasicMaterial({
+      color: 0xffe8b8,
       fog: false,
+      toneMapped: false,
+    });
+    const sunDisc = new THREE.Mesh(sunDiscGeo, sunDiscMat);
+    sunDisc.position.set(16, 17, -195);
+
+    const sunHaloGeo = new THREE.RingGeometry(13, 26, 28);
+    const sunHaloMat = new THREE.MeshBasicMaterial({
+      color: 0xc79369,
+      transparent: true,
+      opacity: 0.28,
+      fog: false,
+      toneMapped: false,
     });
     const sunHalo = new THREE.Mesh(sunHaloGeo, sunHaloMat);
-    sunHalo.position.set(16, 18, -195.2);
+    sunHalo.position.set(16, 17, -195.2);
     scene.add(sunDisc, sunHalo);
 
     const camera = new THREE.PerspectiveCamera(50, width / height, 0.25, 250);
@@ -206,7 +229,7 @@ export const TitleSplashScreen: React.FC<TitleSplashScreenProps> = ({
     const env = createHighwayEnvironment(renderer.capabilities.getMaxAnisotropy());
     scene.add(env.root);
 
-    const truckRig = createHighwayPickupTruck(
+    let truckRig = createHighwayPickupTruck(
       propsRef.current.selectedTrack,
       propsRef.current.rigUpgrades,
       propsRef.current.primaryGender,
@@ -236,6 +259,43 @@ export const TitleSplashScreen: React.FC<TitleSplashScreenProps> = ({
     let rafId = 0;
     let swTimerId = 0;
     let disposed = false;
+    let horizonRig: PhotorealHorizonRig | null = null;
+
+    // Preload photorealistic Zaka horizon & 5-vehicle fleet sprites cleanly in the background
+    const maxAniso = renderer.capabilities.getMaxAnisotropy();
+    loadPhotorealHorizonCanvas()
+      .then((canvas) => {
+        if (disposed) return;
+        horizonRig = createPhotorealHorizonBackdrop(canvas, maxAniso);
+        scene.add(horizonRig.mesh);
+        skyDome.mesh.visible = false;
+        sunDisc.visible = false;
+        sunHalo.visible = false;
+      })
+      .catch(() => {
+        // Fallback to procedural skyDome cleanly
+      });
+    void loadPhotorealPickupSprites().catch(() => {});
+    loadPhotorealFleetSprites()
+      .then((fleet) => {
+        if (disposed) return;
+        const activeSprite = getFleetVehicleSprite(fleet, propsRef.current.selectedVehicle);
+        if (!activeSprite) return;
+        scene.remove(truckRig.root);
+        truckRig.dispose();
+        truckRig = createPhotorealVehicleRig(
+          activeSprite,
+          propsRef.current.selectedTrack,
+          propsRef.current.rigUpgrades,
+          propsRef.current.primaryGender,
+          propsRef.current.crewName,
+          propsRef.current.selectedVehicle
+        );
+        truckRig.root.position.set(0, 0, 0);
+        truckRig.root.rotation.y = 0;
+        scene.add(truckRig.root);
+      })
+      .catch(() => {});
 
     const glCtx = renderer.getContext();
     const isWebGL2 =
@@ -319,8 +379,14 @@ export const TitleSplashScreen: React.FC<TitleSplashScreenProps> = ({
       renderer.domElement.removeEventListener('webglcontextlost', onLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onRestored);
 
+      skyDome.dispose();
       env.dispose();
       truckRig.dispose();
+      if (horizonRig) {
+        scene.remove(horizonRig.mesh);
+        horizonRig.dispose();
+        horizonRig = null;
+      }
       sunDiscGeo.dispose();
       sunDiscMat.dispose();
       sunHaloGeo.dispose();
@@ -339,10 +405,9 @@ export const TitleSplashScreen: React.FC<TitleSplashScreenProps> = ({
       <div className="absolute inset-0">
         {webglUnavailable ? (
           <img
-            src={HERO_BACKDROP_IMG}
+            src={PHOTOREAL_HIGHWAY_BACKDROP_SRC}
             alt="Zaka Pass Highway sunset vista"
-            referrerPolicy="no-referrer"
-            className="h-full w-full object-cover object-center opacity-70"
+            className="h-full w-full object-cover object-center opacity-75"
           />
         ) : (
           <div ref={mountRef} className="h-full w-full" />

@@ -68,6 +68,8 @@ export interface Question {
   isCustom?: boolean;
 }
 
+export type VehicleId = 'pickup' | 'sedan' | 'kombi' | 'suv' | 'lorry';
+
 export interface RigUpgrades {
   engineLevel: number; // 1..3
   suspensionLevel: number; // 1..3
@@ -78,7 +80,7 @@ export interface VaultRewardLog {
   id: string;
   timestamp: string;
   driverName: string;
-  kind: 'tv_minutes' | 'rig_upgrade';
+  kind: 'tv_minutes' | 'rig_upgrade' | 'vehicle_unlock';
   label: string;
   coinCost: number;
   minutesGranted?: number;
@@ -106,6 +108,8 @@ export interface PlayerProgress {
   crewName: string;
   selectedTrack: TrackId;
   primaryGender: AvatarGender;
+  selectedVehicle: VehicleId;
+  unlockedVehicles: VehicleId[];
   rigUpgrades: RigUpgrades;
   parentVault: ParentVaultState;
   missionsCompleted: number;

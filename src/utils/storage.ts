@@ -1,7 +1,7 @@
 import { BUILTIN_QUESTIONS } from '../data/questions';
 import { isPrimarySchoolName } from '../data/schools';
 import { getRankTitle } from '../data/territories';
-import { PlayerProgress, Question, SchoolTier, TrackId } from '../types/game';
+import { PlayerProgress, Question, SchoolTier, TrackId, VehicleId } from '../types/game';
 
 const PROGRESS_KEY = 'zaka_turf_progress_v1';
 const CUSTOM_QUESTIONS_KEY = 'zaka_turf_custom_questions_v1';
@@ -34,6 +34,8 @@ export const DEFAULT_PROGRESS: PlayerProgress = {
   crewName: "St. Anthony's High",
   selectedTrack: 'olevel',
   primaryGender: 'female',
+  selectedVehicle: 'pickup',
+  unlockedVehicles: ['pickup'],
   rigUpgrades: {
     engineLevel: 1,
     suspensionLevel: 1,
@@ -81,6 +83,19 @@ export function loadProgress(): PlayerProgress {
         : parsed.selectedTrack ?? DEFAULT_PROGRESS.selectedTrack,
       crewName: isPrimarySaved && !isPrimarySchoolName(rawCrew) ? 'Jerera Primary' : rawCrew,
       primaryGender: parsed.primaryGender === 'male' ? 'male' : 'female',
+      unlockedVehicles: (() => {
+        const validIds: VehicleId[] = ['pickup', 'sedan', 'kombi', 'suv', 'lorry'];
+        const rawList = Array.isArray(parsed.unlockedVehicles)
+          ? parsed.unlockedVehicles.filter((id): id is VehicleId => validIds.includes(id as VehicleId))
+          : [];
+        return rawList.includes('pickup') ? rawList : (['pickup', ...rawList] as VehicleId[]);
+      })(),
+      selectedVehicle: (() => {
+        const validIds: VehicleId[] = ['pickup', 'sedan', 'kombi', 'suv', 'lorry'];
+        return validIds.includes(parsed.selectedVehicle as VehicleId)
+          ? (parsed.selectedVehicle as VehicleId)
+          : 'pickup';
+      })(),
       rigUpgrades: {
         engineLevel: Math.min(3, Math.max(1, parsed.rigUpgrades?.engineLevel ?? 1)),
         suspensionLevel: Math.min(3, Math.max(1, parsed.rigUpgrades?.suspensionLevel ?? 1)),

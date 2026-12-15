@@ -10,6 +10,7 @@ import {
   Smartphone,
   XCircle,
 } from 'lucide-react';
+import { getVehicleSpec } from '../data/fleet';
 import { CHARACTER_TRACKS, getTrackAvatar } from '../data/territories';
 import {
   ActiveMissionMeta,
@@ -18,7 +19,9 @@ import {
   PlayMode,
   Question,
   Territory,
+  VehicleId,
 } from '../types/game';
+import { getFleetVehicleSprite, usePhotorealFleet, usePhotorealSprites } from '../utils/photorealAssets';
 import { soundEngine } from '../utils/soundEngine';
 
 export interface SoloRunSummary {
@@ -50,6 +53,7 @@ interface ArenaPlayViewProps {
   duelQuestionsP2: Question[];
   initialWantedStars: number;
   primaryGender?: AvatarGender;
+  selectedVehicle?: VehicleId;
   missionMeta?: ActiveMissionMeta;
   initialDuelP1?: DuelPlayerState;
   initialDuelP2?: DuelPlayerState;
@@ -70,6 +74,7 @@ export const ArenaPlayView: React.FC<ArenaPlayViewProps> = ({
   duelQuestionsP2,
   initialWantedStars,
   primaryGender = 'female',
+  selectedVehicle = 'pickup',
   missionMeta,
   initialDuelP1,
   initialDuelP2,
@@ -78,6 +83,8 @@ export const ArenaPlayView: React.FC<ArenaPlayViewProps> = ({
   onDuelComplete,
   onExitArena,
 }) => {
+  const photoreal = usePhotorealSprites();
+  const fleetSprites = usePhotorealFleet();
   // Solo state
   const [soloIdx, setSoloIdx] = useState(0);
   const [soloCorrect, setSoloCorrect] = useState(0);
@@ -376,6 +383,16 @@ export const ArenaPlayView: React.FC<ArenaPlayViewProps> = ({
                 : 'border-white/10 bg-[#0B0E14]'
             }`}
           >
+            {photoreal && (
+              <div className="mb-2 flex flex-col items-center">
+                <img
+                  src={photoreal.front34.dataUrl}
+                  alt={`${p1.name} 4x4 Pickup`}
+                  className="h-14 sm:h-16 w-auto object-contain"
+                />
+                <span className="h-1.5 w-20 rounded-[50%] bg-black/75 blur-[3px] -mt-1.5" />
+              </div>
+            )}
             <div className="text-xs font-semibold text-amber-300 truncate">{p1.name}</div>
             <div className="mt-1 font-mono-num text-lg font-bold text-[#F4F1EA]">
               ${p1.cash} · {p1.correct} hits
@@ -388,6 +405,16 @@ export const ArenaPlayView: React.FC<ArenaPlayViewProps> = ({
                 : 'border-white/10 bg-[#0B0E14]'
             }`}
           >
+            {photoreal && (
+              <div className="mb-2 flex flex-col items-center">
+                <img
+                  src={photoreal.rear34.dataUrl}
+                  alt={`${p2.name} 4x4 Pickup`}
+                  className="h-14 sm:h-16 w-auto object-contain"
+                />
+                <span className="h-1.5 w-20 rounded-[50%] bg-black/75 blur-[3px] -mt-1.5" />
+              </div>
+            )}
             <div className="text-xs font-semibold text-emerald-300 truncate">{p2.name}</div>
             <div className="mt-1 font-mono-num text-lg font-bold text-[#F4F1EA]">
               ${p2.cash} · {p2.correct} hits
@@ -523,23 +550,43 @@ export const ArenaPlayView: React.FC<ArenaPlayViewProps> = ({
                 : 'female'
               : primaryGender;
           const activeAvatar = getTrackAvatar(activeTrack, duelSideGender);
+          const rigSprite = isDuel
+            ? activeDuelPlayerIdx === 1
+              ? photoreal?.rear34
+              : photoreal?.front34
+            : selectedVehicle !== 'pickup'
+            ? getFleetVehicleSprite(fleetSprites, selectedVehicle)
+            : photoreal?.front34;
+          const activeVehicleName = isDuel ? 'Crew 4x4 Pickup' : getVehicleSpec(selectedVehicle).name;
           return (
-            <div className="mt-4 flex items-center gap-3">
-              <img
-                src={activeAvatar.portrait}
-                alt={activeAvatar.name}
-                referrerPolicy="no-referrer"
-                className="h-12 w-12 rounded-lg object-cover object-top border border-amber-400/40 shrink-0"
-              />
-              <div className="text-xs text-slate-300">
-                <span className="font-semibold text-[#F4F1EA]">
-                  {activeAvatar.name} ({activeAvatar.roleLabel})
-                </span>{' '}
-                · {trackMeta?.name} ·{' '}
-                <span className="font-mono-num text-emerald-400">
-                  +${isFever ? 90 : 45} / +{isFever ? 70 : 35} REP
-                </span>
+            <div className="mt-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <img
+                  src={activeAvatar.portrait}
+                  alt={activeAvatar.name}
+                  referrerPolicy="no-referrer"
+                  className="h-12 w-12 rounded-lg object-cover object-top border border-amber-400/40 shrink-0"
+                />
+                <div className="text-xs text-slate-300">
+                  <span className="font-semibold text-[#F4F1EA]">
+                    {activeAvatar.name} ({activeAvatar.roleLabel})
+                  </span>{' '}
+                  · {trackMeta?.name} ·{' '}
+                  <span className="font-mono-num text-emerald-400">
+                    +${isFever ? 90 : 45} / +{isFever ? 70 : 35} REP
+                  </span>
+                </div>
               </div>
+              {rigSprite && (
+                <div className="hidden sm:flex flex-col items-center shrink-0 pr-1">
+                  <img
+                    src={rigSprite.dataUrl}
+                    alt={activeVehicleName}
+                    className="h-12 w-auto object-contain"
+                  />
+                  <span className="h-1 w-16 rounded-[50%] bg-black/75 blur-[3px] -mt-1" />
+                </div>
+              )}
             </div>
           );
         })()}

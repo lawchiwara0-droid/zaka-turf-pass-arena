@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
+  Car,
   CheckCircle2,
   Clock,
   Dices,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 import { ArenaPlayView, DuelRunSummary, SoloRunSummary } from './components/ArenaPlayView';
 import { DuelSetupConfig, DuelSetupModal } from './components/DuelSetupModal';
+import { GarageFleetModal } from './components/GarageFleetModal';
 import { HighwayRunner3D, StageBreachOutcome } from './components/HighwayRunner3D';
 import { MissionOutcomeView } from './components/MissionOutcomeView';
 import { OfflineDownloadModal } from './components/OfflineDownloadModal';
@@ -55,6 +57,8 @@ import {
   PlayerProgress,
   Question,
   Territory,
+  TrackId,
+  VehicleId,
   ViewMode,
 } from './types/game';
 import {
@@ -88,6 +92,7 @@ export default function App() {
 
   const [teacherOpen, setTeacherOpen] = useState<boolean>(false);
   const [duelModalOpen, setDuelModalOpen] = useState<boolean>(false);
+  const [garageOpen, setGarageOpen] = useState<boolean>(false);
   const [vaultOpen, setVaultOpen] = useState<boolean>(false);
   const [sideHustleModalOpen, setSideHustleModalOpen] = useState<boolean>(false);
   const [offlineModalOpen, setOfflineModalOpen] = useState<boolean>(false);
@@ -575,6 +580,73 @@ export default function App() {
     });
   };
 
+  const handleSelectVehicle = (vehicleId: VehicleId) => {
+    setProgress((prev) => {
+      if (!prev.unlockedVehicles.includes(vehicleId)) return prev;
+      return {
+        ...prev,
+        selectedVehicle: vehicleId,
+      };
+    });
+  };
+
+  const handleUnlockVehicle = (vehicleId: VehicleId, cost: number, title: string) => {
+    setProgress((prev) => {
+      if (prev.unlockedVehicles.includes(vehicleId)) {
+        return { ...prev, selectedVehicle: vehicleId };
+      }
+      if (prev.bankroll < cost) return prev;
+      const nowLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      soundEngine.playCashPickup();
+      return {
+        ...prev,
+        bankroll: prev.bankroll - cost,
+        investedCoins: prev.investedCoins + cost,
+        unlockedVehicles: [...prev.unlockedVehicles, vehicleId],
+        selectedVehicle: vehicleId,
+        parentVault: {
+          ...prev.parentVault,
+          logs: [
+            {
+              id: `log-${Date.now()}`,
+              timestamp: nowLabel,
+              driverName: selectedAvatar.name,
+              kind: 'vehicle_unlock' as const,
+              label: `Unlocked ${title}`,
+              coinCost: cost,
+            },
+            ...prev.parentVault.logs,
+          ].slice(0, 20),
+        },
+      };
+    });
+  };
+
+  const handleSelectTrackFromGarage = (trackId: TrackId) => {
+    setProgress((prev) => {
+      if (trackId === 'primary') {
+        const needsPrimaryName =
+          prev.schoolTier !== 'primary' ||
+          ZAKA_SECONDARY_AND_WARD_CREWS.includes(prev.crewName) ||
+          !isPrimarySchoolName(prev.crewName);
+        return {
+          ...prev,
+          selectedTrack: 'primary',
+          schoolTier: 'primary',
+          ...(needsPrimaryName ? { crewName: 'Jerera Primary' } : {}),
+        };
+      }
+      const needsSecondaryName =
+        prev.schoolTier === 'primary' || isPrimarySchoolName(prev.crewName);
+      return {
+        ...prev,
+        selectedTrack: trackId,
+        schoolTier: 'secondary',
+        ...(needsSecondaryName ? { crewName: "St. Anthony's High" } : {}),
+      };
+    });
+  };
+
   const handleRedeemTvMinutes = (minutes: number, coinCost: number, label: string) => {
     setProgress((prev) => {
       if (prev.bankroll < coinCost) return prev;
@@ -668,6 +740,7 @@ export default function App() {
         <TitleSplashScreen
           selectedTrack={progress.selectedTrack}
           primaryGender={progress.primaryGender}
+          selectedVehicle={progress.selectedVehicle}
           rigUpgrades={progress.rigUpgrades}
           crewName={progress.crewName}
           muted={progress.muted}
@@ -820,6 +893,17 @@ export default function App() {
                     Offline
                   </span>
                 )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setGarageOpen(true);
+                  }}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-amber-400/60 bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-200 transition hover:bg-amber-500/25 whitespace-nowrap"
+                >
+                  <Car className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                  <span>Garage Fleet ({progress.unlockedVehicles.length}/5)</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -1220,17 +1304,30 @@ export default function App() {
 
             {/* 5-CHARACTER DISTRICT SQUAD (GRADE 7 PRIMARY TO ADULT) */}
             <section aria-labelledby="tracks-heading" className="space-y-3">
-              <div>
-                <h2
-                  id="tracks-heading"
-                  className="font-display text-2xl font-bold tracking-wide text-[#F4F1EA] sm:text-3xl"
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h2
+                    id="tracks-heading"
+                    className="font-display text-2xl font-bold tracking-wide text-[#F4F1EA] sm:text-3xl"
+                  >
+                    Choose Your Driver &amp; Vehicle Livery
+                  </h2>
+                  <p className="text-sm text-slate-400">
+                    5 playable Zaka District tracks (Grade 7 Primary Rally Racer through O-Level, Youth
+                    Hustler, Educator &amp; Elder) — your chosen school name paints directly on the doors.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setGarageOpen(true);
+                  }}
+                  className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-amber-400/55 bg-amber-500/15 px-3.5 py-2 text-xs font-bold text-amber-300 transition hover:bg-amber-500/25 whitespace-nowrap"
                 >
-                  Choose Your Driver &amp; Vehicle Livery
-                </h2>
-                <p className="text-sm text-slate-400">
-                  5 playable Zaka District tracks (Grade 7 Primary Rally Racer through O-Level, Youth
-                  Hustler, Educator &amp; Elder) — your chosen school name paints directly on the doors.
-                </p>
+                  <Car className="h-4 w-4" aria-hidden="true" />
+                  <span>Open 5-Vehicle Fleet Garage ({progress.unlockedVehicles.length}/5)</span>
+                </button>
               </div>
 
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
@@ -1421,9 +1518,14 @@ export default function App() {
             <SaveOrSpendHub
               bankroll={progress.bankroll}
               investedCoins={progress.investedCoins}
+              selectedVehicle={progress.selectedVehicle}
+              unlockedVehicles={progress.unlockedVehicles}
               rigUpgrades={progress.rigUpgrades}
               parentVault={progress.parentVault}
               unlockedStage={progress.unlockedStage}
+              onSelectVehicle={handleSelectVehicle}
+              onUnlockVehicle={handleUnlockVehicle}
+              onOpenGarageModal={() => setGarageOpen(true)}
               onBuyUpgrade={handleBuyUpgrade}
               onOpenParentVault={(tierId) => {
                 setVaultTierId(tierId);
@@ -1450,6 +1552,7 @@ export default function App() {
             stage={selectedStage}
             hasNextStage={selectedStage.stageNumber < 8}
             selectedTrack={progress.selectedTrack}
+            selectedVehicle={progress.selectedVehicle}
             primaryGender={progress.primaryGender}
             grade7ClearedCount={progress.grade7ClearedStages.length}
             rigUpgrades={progress.rigUpgrades}
@@ -1476,6 +1579,7 @@ export default function App() {
             onNextStage={() => launchHighwayStage(Math.min(8, selectedStage.stageNumber + 1))}
             onRetryStage={() => launchHighwayStage(selectedStage.stageNumber)}
             onExitToGarage={() => setScreen('LOBBY')}
+            onOpenGarageModal={() => setGarageOpen(true)}
           />
         )}
 
@@ -1486,6 +1590,7 @@ export default function App() {
             territory={activeTerritory}
             timedMode={timedMode}
             primaryGender={progress.primaryGender}
+            selectedVehicle={progress.selectedVehicle}
             soloQuestions={soloQuestions}
             duelQuestionsP1={duelQuestionsP1}
             duelQuestionsP2={duelQuestionsP2}
@@ -1613,6 +1718,32 @@ export default function App() {
         otaVersion={otaVersion}
         pwaInstall={pwaInstall}
         onClose={() => setOfflineModalOpen(false)}
+      />
+
+      {/* 5-Vehicle Zimbabwean Garage Fleet & Driver Switcher Modal */}
+      <GarageFleetModal
+        isOpen={garageOpen}
+        bankroll={progress.bankroll}
+        selectedVehicle={progress.selectedVehicle}
+        unlockedVehicles={progress.unlockedVehicles}
+        selectedTrack={progress.selectedTrack}
+        primaryGender={progress.primaryGender}
+        crewName={progress.crewName}
+        onSelectVehicle={handleSelectVehicle}
+        onUnlockVehicle={handleUnlockVehicle}
+        onSelectTrack={handleSelectTrackFromGarage}
+        onSelectPrimaryGender={(gender) =>
+          setProgress((prev) => ({
+            ...prev,
+            selectedTrack: 'primary',
+            primaryGender: gender,
+            schoolTier: 'primary',
+            ...(prev.schoolTier !== 'primary' || !isPrimarySchoolName(prev.crewName)
+              ? { crewName: 'Jerera Primary' }
+              : {}),
+          }))
+        }
+        onClose={() => setGarageOpen(false)}
       />
     </div>
   );

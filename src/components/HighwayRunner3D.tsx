@@ -4,31 +4,43 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   AlertTriangle,
+  Car,
   Check,
   ChevronLeft,
   ChevronRight,
+  CloudRain,
   Copy,
   Dices,
   Flame,
   Gauge,
+  Radio,
   RotateCcw,
   ShieldAlert,
   Skull,
   Sparkles,
+  Sun,
   Trophy,
   Zap,
 } from 'lucide-react';
+import { getVehicleSpec } from '../data/fleet';
 import { HighwayStage, stageToTerritory } from '../data/highwayStages';
 import { pickRandomSideHustle, ResolvedSideHustle } from '../data/sideHustles';
 import { CHARACTER_TRACKS, getRankTitle, getTrackAvatar } from '../data/territories';
 import {
+  createCartoonSkyDome,
   createHighwayEnvironment,
   createHighwayPickupTruck,
+  createPhotorealHorizonBackdrop,
+  createPhotorealTrafficRig,
+  createPhotorealVehicleRig,
   createRoadHazard,
   createRoadPickup,
   createSideHustlePortal,
   createSteelTollgate,
+  HighwayEnvironmentRig,
   LANE_XS,
+  PhotorealHorizonRig,
+  PhotorealTrafficRig,
   PickupTruckRig,
   TollgateRig,
 } from '../three/highwayModels';
@@ -36,8 +48,16 @@ import {
   AnimatedCharacterRig,
   createAnimatedCharacterRig,
 } from '../three/zakaDistrictScenery';
-import { AvatarGender, Question, RigUpgrades, TrackId } from '../types/game';
-import { soundEngine } from '../utils/soundEngine';
+import { AvatarGender, Question, RigUpgrades, TrackId, VehicleId } from '../types/game';
+import {
+  getFleetVehicleSprite,
+  loadPhotorealFleetSprites,
+  loadPhotorealHorizonCanvas,
+  PhotorealFleetBundle,
+  usePhotorealFleet,
+  usePhotorealSprites,
+} from '../utils/photorealAssets';
+import { soundEngine, ZakaFmStation } from '../utils/soundEngine';
 import { buildWhatsAppVictoryFlex } from '../utils/storage';
 
 type RunPhase =
@@ -78,6 +98,7 @@ interface HighwayRunner3DProps {
   stage: HighwayStage;
   hasNextStage: boolean;
   selectedTrack: TrackId;
+  selectedVehicle: VehicleId;
   primaryGender: AvatarGender;
   grade7ClearedCount: number;
   rigUpgrades: RigUpgrades;
@@ -96,6 +117,7 @@ interface HighwayRunner3DProps {
   onNextStage: () => void;
   onRetryStage: () => void;
   onExitToGarage: () => void;
+  onOpenGarageModal?: () => void;
 }
 
 function detectSoftwareWebGL(): { supported: boolean; isSoftware: boolean } {
@@ -117,6 +139,7 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
   stage,
   hasNextStage,
   selectedTrack,
+  selectedVehicle,
   primaryGender,
   grade7ClearedCount,
   rigUpgrades,
@@ -135,18 +158,31 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
   onNextStage,
   onRetryStage,
   onExitToGarage,
+  onOpenGarageModal,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
 
+  const defaultRainStage = stage.stageNumber === 3 || stage.stageNumber === 6;
   const [webglError, setWebglError] = useState<string | null>(null);
   const [phase, setPhase] = useState<RunPhase>('DRIVING');
   const [distanceLeft, setDistanceLeft] = useState<number>(stage.distanceMeters);
   const [speedKmh, setSpeedKmh] = useState<number>(Math.round(stage.baseSpeed * 3.1));
   const [nitroCharge, setNitroCharge] = useState<number>(100);
   const [nitroActive, setNitroActive] = useState<boolean>(false);
+  const [isRaining, setIsRaining] = useState<boolean>(defaultRainStage);
+  const [zakaStation, setZakaStation] = useState<ZakaFmStation>(() =>
+    soundEngine.getZakaFMStation()
+  );
   const [roadToast, setRoadToast] = useState<{ text: string; tone: 'cash' | 'rep' | 'warn' } | null>(
     null
   );
+  const photorealSprites = usePhotorealSprites();
+  const fleetSprites = usePhotorealFleet();
+  const vehicleSpec = getVehicleSpec(selectedVehicle);
+  const activeVehicleSprite = getFleetVehicleSprite(fleetSprites, selectedVehicle);
+
+  const isRainingRef = useRef<boolean>(defaultRainStage);
+  isRainingRef.current = isRaining;
 
   // Side Hustle Portal Encounter State
   const [activeHustle, setActiveHustle] = useState<ResolvedSideHustle | null>(null);
@@ -172,6 +208,7 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
   const propsRef = useRef({
     stage,
     selectedTrack,
+    selectedVehicle,
     primaryGender,
     crewName,
     rigUpgrades,
@@ -183,6 +220,7 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
   propsRef.current = {
     stage,
     selectedTrack,
+    selectedVehicle,
     primaryGender,
     crewName,
     rigUpgrades,
@@ -227,6 +265,9 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
   });
 
   const sceneRef = useRef<THREE.Scene | null>(null);
+  const envRef = useRef<HighwayEnvironmentRig | null>(null);
+  const horizonRigRef = useRef<PhotorealHorizonRig | null>(null);
+  const fleetBundleRef = useRef<PhotorealFleetBundle | null>(null);
   const truckRigRef = useRef<PickupTruckRig | null>(null);
   const heroCharRef = useRef<AnimatedCharacterRig | null>(null);
   const tollgateRigRef = useRef<TollgateRig | null>(null);
@@ -239,6 +280,7 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
   };
 
   const shiftLane = (delta: -1 | 1) => {
+    soundEngine.unlock();
     if (simRef.current.phase !== 'DRIVING') return;
     const next = Math.max(0, Math.min(2, simRef.current.lane + delta)) as 0 | 1 | 2;
     if (next !== simRef.current.lane) {
@@ -248,17 +290,39 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
   };
 
   const triggerNitro = () => {
+    soundEngine.unlock();
     const sim = simRef.current;
     if (sim.phase !== 'DRIVING') return;
     if (sim.nitroTimer > 0 || sim.nitroCharge < 28) return;
+    const vSpec = getVehicleSpec(propsRef.current.selectedVehicle);
     sim.nitroTimer = 1.9;
-    sim.nitroCharge = Math.max(0, sim.nitroCharge - 45);
+    sim.nitroCharge = Math.max(0, sim.nitroCharge - 45 * vSpec.nitroDrainMult);
     setNitroCharge(Math.round(sim.nitroCharge));
     setNitroActive(true);
     soundEngine.playNitroBoost();
   };
 
-  // Swap truck livery or animated driver if user changes avatar, school name, or upgrades
+  const handleToggleWeather = () => {
+    soundEngine.unlock();
+    soundEngine.playClick();
+    setIsRaining((prev) => {
+      const next = !prev;
+      isRainingRef.current = next;
+      envRef.current?.setWeather(next);
+      horizonRigRef.current?.setWeather(next);
+      soundEngine.setWeather(next ? 'rain' : 'dry');
+      return next;
+    });
+  };
+
+  const handleSelectZakaStation = (station: ZakaFmStation) => {
+    soundEngine.unlock();
+    soundEngine.playClick();
+    const active = soundEngine.setZakaFMStation(station);
+    setZakaStation(active);
+  };
+
+  // Swap vehicle chassis, livery, or animated driver if user changes vehicle, avatar, school name, or upgrades
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene) return;
@@ -266,12 +330,22 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
       scene.remove(truckRigRef.current.root);
       truckRigRef.current.dispose();
     }
-    const nextTruck = createHighwayPickupTruck(
-      selectedTrack,
-      rigUpgrades,
-      primaryGender,
-      crewName
-    );
+    const fleetSprite = getFleetVehicleSprite(fleetBundleRef.current, selectedVehicle);
+    const nextTruck = fleetSprite
+      ? createPhotorealVehicleRig(
+          fleetSprite,
+          selectedTrack,
+          rigUpgrades,
+          primaryGender,
+          crewName,
+          selectedVehicle
+        )
+      : createHighwayPickupTruck(
+          selectedTrack,
+          rigUpgrades,
+          primaryGender,
+          crewName
+        );
     nextTruck.root.position.set(simRef.current.truckX, 0, 0);
     scene.add(nextTruck.root);
     truckRigRef.current = nextTruck;
@@ -284,7 +358,7 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
     nextHero.root.visible = false;
     scene.add(nextHero.root);
     heroCharRef.current = nextHero;
-  }, [selectedTrack, primaryGender, crewName, rigUpgrades]);
+  }, [selectedTrack, primaryGender, crewName, rigUpgrades, selectedVehicle]);
 
   // Keyboard Controls: A/D/Left/Right lanes, W/Up/Space Nitro, 1-4 Tollgate Breach
   useEffect(() => {
@@ -351,7 +425,7 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
+    renderer.toneMappingExposure = 1.05;
     renderer.shadowMap.enabled = !isSoftware;
     if (!isSoftware) {
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -371,11 +445,25 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
     renderer.domElement.addEventListener('webglcontextlost', onLost);
     renderer.domElement.addEventListener('webglcontextrestored', onRestored);
 
-    // Scene, Warm Masvingo Golden-Hour Atmosphere & Horizon Fog
+    const drySkyColor = new THREE.Color(0xc7956d);
+    const rainSkyColor = new THREE.Color(0x5d6975);
+    const initialRain = propsRef.current.stage.stageNumber === 3 || propsRef.current.stage.stageNumber === 6;
+    isRainingRef.current = initialRain;
+    setIsRaining(initialRain);
+
+    // Grounded Zimbabwean Golden-Hour Atmosphere & Distance Fog
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x47281b);
-    scene.fog = new THREE.FogExp2(0x47281b, 0.0072);
+    scene.background = initialRain ? rainSkyColor.clone() : drySkyColor.clone();
+    const expFog = new THREE.FogExp2(
+      initialRain ? 0x5d6975 : 0xc7956d,
+      initialRain ? 0.0074 : 0.0048
+    );
+    scene.fog = expFog;
     sceneRef.current = scene;
+
+    const skyDome = createCartoonSkyDome();
+    skyDome.mesh.visible = !initialRain;
+    scene.add(skyDome.mesh);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
@@ -384,10 +472,10 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
     roomEnv.dispose();
     pmrem.dispose();
 
-    const hemi = new THREE.HemisphereLight(0xfed7aa, 0x452718, 0.9);
+    const hemi = new THREE.HemisphereLight(0x9fb8d1, 0x6b3d24, initialRain ? 0.65 : 0.85);
     scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xffcb78, 2.45);
+    const sun = new THREE.DirectionalLight(0xffe1b3, initialRain ? 1.45 : 2.8);
     sun.position.set(24, 24, -48);
     sun.castShadow = !isSoftware;
     if (!isSoftware) {
@@ -401,23 +489,32 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
       sun.shadow.camera.bottom = -d;
       sun.shadow.bias = -0.0005;
       sun.shadow.normalBias = 0.02;
+      sun.shadow.radius = 2.5;
     }
     scene.add(sun);
 
-    // Warm golden-hour sun disc & soft atmospheric glow at horizon (-Z)
-    const sunDiscGeo = new THREE.CircleGeometry(17, 24);
-    const sunDiscMat = new THREE.MeshBasicMaterial({ color: 0xfdba74, fog: false });
-    const sunDisc = new THREE.Mesh(sunDiscGeo, sunDiscMat);
-    sunDisc.position.set(20, 21, -195);
-    const sunHaloGeo = new THREE.RingGeometry(17, 29, 28);
-    const sunHaloMat = new THREE.MeshBasicMaterial({
-      color: 0xf97316,
-      transparent: true,
-      opacity: 0.35,
+    // Grounded golden-hour sun disc & atmospheric haze halo at horizon (-Z)
+    const sunDiscGeo = new THREE.CircleGeometry(13, 24);
+    const sunDiscMat = new THREE.MeshBasicMaterial({
+      color: 0xffe8b8,
       fog: false,
+      toneMapped: false,
+    });
+    const sunDisc = new THREE.Mesh(sunDiscGeo, sunDiscMat);
+    sunDisc.position.set(20, 19, -195);
+    sunDisc.visible = !initialRain;
+
+    const sunHaloGeo = new THREE.RingGeometry(13, 26, 28);
+    const sunHaloMat = new THREE.MeshBasicMaterial({
+      color: 0xc79369,
+      transparent: true,
+      opacity: 0.28,
+      fog: false,
+      toneMapped: false,
     });
     const sunHalo = new THREE.Mesh(sunHaloGeo, sunHaloMat);
-    sunHalo.position.set(20, 21, -195.2);
+    sunHalo.position.set(20, 19, -195.2);
+    sunHalo.visible = !initialRain;
     scene.add(sunDisc, sunHalo);
 
     // Chase Camera
@@ -425,17 +522,36 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
     camera.position.set(0, 4.1, 8.6);
     camera.lookAt(0, 1.4, -14);
 
-    // Highway Environment (Red-earth roads, kopjes, maize, rondavels, Jerera market, Danda school)
+    // Highway Environment (Weathered tarmac, laterite soil, kopjes, msasa canopies, kombi traffic)
     const env = createHighwayEnvironment(renderer.capabilities.getMaxAnisotropy());
+    env.setWeather(initialRain);
+    envRef.current = env;
     scene.add(env.root);
 
-    // Hero Pickup / Rally Racer + Animated 3D Character standing beside rig at Tollgates
-    const truckRig = createHighwayPickupTruck(
-      propsRef.current.selectedTrack,
-      propsRef.current.rigUpgrades,
-      propsRef.current.primaryGender,
-      propsRef.current.crewName
+    // Start continuous driving & bushveld/rain soundscape
+    soundEngine.startDrivingAudio();
+    soundEngine.setWeather(initialRain ? 'rain' : 'dry');
+
+    // Hero Vehicle + Animated 3D Character standing beside rig at Tollgates
+    const initialFleetSprite = getFleetVehicleSprite(
+      fleetBundleRef.current,
+      propsRef.current.selectedVehicle
     );
+    const truckRig = initialFleetSprite
+      ? createPhotorealVehicleRig(
+          initialFleetSprite,
+          propsRef.current.selectedTrack,
+          propsRef.current.rigUpgrades,
+          propsRef.current.primaryGender,
+          propsRef.current.crewName,
+          propsRef.current.selectedVehicle
+        )
+      : createHighwayPickupTruck(
+          propsRef.current.selectedTrack,
+          propsRef.current.rigUpgrades,
+          propsRef.current.primaryGender,
+          propsRef.current.crewName
+        );
     scene.add(truckRig.root);
     truckRigRef.current = truckRig;
 
@@ -497,6 +613,20 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
       });
     }
 
+    // Traffic Vehicle Pool (Sedan, Zaka Kombi, Rural Cargo Lorry cruising on the highway ahead)
+    const trafficPool: {
+      kind: 'sedan' | 'kombi' | 'lorry';
+      rig: PhotorealTrafficRig | null;
+      active: boolean;
+      lane: 0 | 1 | 2;
+      z: number;
+      cruiseSpeed: number;
+    }[] = [
+      { kind: 'sedan', rig: null, active: false, lane: 0, z: -150, cruiseSpeed: 13.5 },
+      { kind: 'kombi', rig: null, active: false, lane: 2, z: -150, cruiseSpeed: 11.5 },
+      { kind: 'lorry', rig: null, active: false, lane: 2, z: -150, cruiseSpeed: 9.2 },
+    ];
+
     const spawnFromPool = (kind: PoolKind, lane: 0 | 1 | 2, z: number) => {
       const item = pool.find((o) => !o.active && o.kind === kind);
       if (!item) return;
@@ -515,8 +645,30 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
       const lanes: (0 | 1 | 2)[] = [0, 1, 2];
       let placedHazards = 0;
 
+      // Occasionally replace one non-open lane hazard with a live Sedan, Kombi, or Cargo Lorry cruising ahead
+      let trafficLane: 0 | 1 | 2 | null = null;
+      if (sim.distanceDriven < stg.distanceMeters - 135 && Math.random() < 0.6) {
+        const inactiveTraffic = trafficPool.filter((t) => !t.active && t.rig !== null);
+        if (inactiveTraffic.length > 0) {
+          const picked = inactiveTraffic[Math.floor(Math.random() * inactiveTraffic.length)];
+          const candidateLanes = lanes.filter((ln) => ln !== openLane);
+          const laneChoice = candidateLanes[Math.floor(Math.random() * candidateLanes.length)];
+          const laneOccupied = trafficPool.some(
+            (t) => t.active && t.lane === laneChoice && Math.abs(t.z - spawnZ) < 28
+          );
+          if (!laneOccupied && picked.rig) {
+            picked.active = true;
+            picked.lane = laneChoice;
+            picked.z = spawnZ;
+            picked.rig.mesh.position.set(LANE_XS[laneChoice], 0, spawnZ);
+            picked.rig.mesh.visible = true;
+            trafficLane = laneChoice;
+          }
+        }
+      }
+
       for (const ln of lanes) {
-        if (ln === openLane) continue;
+        if (ln === openLane || ln === trafficLane) continue;
         if (placedHazards < hazardCount) {
           const kind: PoolKind = Math.random() < 0.55 ? 'barricade' : 'spikes';
           spawnFromPool(kind, ln, spawnZ);
@@ -557,6 +709,61 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
     let rafId = 0;
     let swTimerId = 0;
     let disposed = false;
+    let appliedRain = initialRain;
+
+    // Load offline bundled photorealistic Zaka horizon (Image A) + keyed 4x4 rear-chase sprite (Image B Top-Left)
+    const maxAniso = renderer.capabilities.getMaxAnisotropy();
+    loadPhotorealHorizonCanvas()
+      .then((horizonCanvas) => {
+        if (disposed) return;
+        const horizonRig = createPhotorealHorizonBackdrop(horizonCanvas, maxAniso);
+        horizonRig.setWeather(isRainingRef.current);
+        scene.add(horizonRig.mesh);
+        horizonRigRef.current = horizonRig;
+        skyDome.mesh.visible = false;
+        sunDisc.visible = false;
+        sunHalo.visible = false;
+      })
+      .catch(() => {
+        // Fallback smoothly to procedural skyDome if decode fails
+      });
+
+    loadPhotorealFleetSprites()
+      .then((fleet) => {
+        if (disposed) return;
+        fleetBundleRef.current = fleet;
+        if (truckRigRef.current) {
+          scene.remove(truckRigRef.current.root);
+          truckRigRef.current.dispose();
+        }
+        const activeSprite = getFleetVehicleSprite(fleet, propsRef.current.selectedVehicle);
+        const photoTruck = createPhotorealVehicleRig(
+          activeSprite ?? fleet.pickup,
+          propsRef.current.selectedTrack,
+          propsRef.current.rigUpgrades,
+          propsRef.current.primaryGender,
+          propsRef.current.crewName,
+          propsRef.current.selectedVehicle
+        );
+        photoTruck.root.position.set(simRef.current.truckX, 0, 0);
+        scene.add(photoTruck.root);
+        truckRigRef.current = photoTruck;
+
+        // Populate highway traffic vehicles (Sedan, Kombi, Rural Cargo Lorry)
+        for (const slot of trafficPool) {
+          if (slot.rig) {
+            scene.remove(slot.rig.mesh);
+            slot.rig.dispose();
+          }
+          const trafficRig = createPhotorealTrafficRig(fleet[slot.kind], slot.kind);
+          trafficRig.mesh.visible = false;
+          scene.add(trafficRig.mesh);
+          slot.rig = trafficRig;
+        }
+      })
+      .catch(() => {
+        // Fallback smoothly to procedural PBR pickup if decode fails
+      });
 
     const glCtx = renderer.getContext();
     const isWebGL2 =
@@ -598,22 +805,26 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
       const sim = simRef.current;
       const stg = propsRef.current.stage;
       const upg = propsRef.current.rigUpgrades;
+      const vSpec = getVehicleSpec(propsRef.current.selectedVehicle);
       const activeTruck = truckRigRef.current;
       const activeHeroChar = heroCharRef.current;
+      const rainNow = isRainingRef.current;
 
       if (sim.invulnTimer > 0) sim.invulnTimer = Math.max(0, sim.invulnTimer - dt);
       if (sim.shakeTimer > 0) sim.shakeTimer = Math.max(0, sim.shakeTimer - dt);
 
-      // Smooth 3-lane lateral snap (boosted by Suspension Upgrade)
+      // Smooth 3-lane lateral snap (tuned per fleet vehicle + Suspension Upgrade + wet-road grip)
       const targetX = LANE_XS[sim.lane];
       sim.prevTruckX = sim.truckX;
-      const laneDamp = 15 + (upg.suspensionLevel - 1) * 4;
+      const wetHandleMult = rainNow ? 0.88 + 0.12 * vSpec.rainGripBonus : 1;
+      const laneDamp = Math.max(7.5, (15 + vSpec.laneDampBonus + (upg.suspensionLevel - 1) * 4) * wetHandleMult);
       sim.truckX = THREE.MathUtils.damp(sim.truckX, targetX, laneDamp, dt);
       const latVel = (sim.truckX - sim.prevTruckX) / Math.max(0.001, dt);
 
-      // Speed & Phase Progression (boosted by Engine Upgrade)
-      const engineBoost = (upg.engineLevel - 1) * 4.5;
+      // Speed & Phase Progression (boosted by Vehicle Spec + Engine Upgrade + Wet Grip)
+      const engineBoost = vSpec.speedBonus + (upg.engineLevel - 1) * 4.5;
       const nitroRechargeRate = 11 + (upg.engineLevel - 1) * 4;
+      const rainSpeedMult = rainNow ? 1 - 0.14 * (1 - vSpec.rainGripBonus) : 1;
       let distDelta = 0;
       let targetFov = 58;
       let braking = false;
@@ -629,11 +840,11 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
         if (sim.slowTimer > 0) sim.slowTimer = Math.max(0, sim.slowTimer - dt);
 
         const targetSpeed =
-          sim.nitroTimer > 0
+          (sim.nitroTimer > 0
             ? stg.nitroSpeed + engineBoost
             : sim.slowTimer > 0
             ? (stg.baseSpeed + engineBoost) * 0.56
-            : stg.baseSpeed + engineBoost;
+            : stg.baseSpeed + engineBoost) * rainSpeedMult;
         sim.speed = THREE.MathUtils.damp(sim.speed, targetSpeed, 6, dt);
         distDelta = sim.speed * dt;
         sim.distanceDriven += distDelta;
@@ -660,10 +871,14 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
           sim.phase = 'BRAKING_AT_GATE';
           setPhase('BRAKING_AT_GATE');
           setDistanceLeft(0);
-          // Clear any lingering lane obstacles
+          // Clear any lingering lane obstacles & traffic
           for (const item of pool) {
             item.active = false;
             item.mesh.visible = false;
+          }
+          for (const t of trafficPool) {
+            t.active = false;
+            if (t.rig) t.rig.mesh.visible = false;
           }
         }
       } else if (sim.phase === 'SIDE_HUSTLE') {
@@ -736,7 +951,7 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
           } else if (item.kind === 'cash') {
             item.active = false;
             item.mesh.visible = false;
-            const gained = 25 + solarBonus * 10;
+            const gained = Math.round((25 + solarBonus * 10) * vSpec.cashMult);
             sim.roadCash += gained;
             setRoadHaul({ cash: sim.roadCash, rep: sim.roadRep });
             propsRef.current.onCollectCash(gained);
@@ -745,7 +960,7 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
           } else if (item.kind === 'rep') {
             item.active = false;
             item.mesh.visible = false;
-            const repGain = 20 + solarBonus * 8;
+            const repGain = Math.round((20 + solarBonus * 8) * vSpec.repMult);
             sim.roadRep += repGain;
             sim.nitroCharge = Math.min(100, sim.nitroCharge + 35);
             setNitroCharge(Math.round(sim.nitroCharge));
@@ -760,7 +975,7 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
           ) {
             item.active = false;
             item.mesh.visible = false;
-            sim.invulnTimer = 1.1 + (upg.suspensionLevel - 1) * 0.45;
+            sim.invulnTimer = 1.1 + vSpec.shieldDurationBonus + (upg.suspensionLevel - 1) * 0.45;
             sim.slowTimer = 1.05;
             sim.shakeTimer = 0.45;
             soundEngine.playHazardHit();
@@ -776,8 +991,67 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
         }
       }
 
+      // Move realistic highway traffic vehicles (Sedan, Kombi, Rural Cargo Lorry)
+      for (const slot of trafficPool) {
+        if (!slot.active || !slot.rig) continue;
+        slot.z += distDelta - slot.cruiseSpeed * dt;
+        slot.rig.mesh.position.set(LANE_XS[slot.lane], 0, slot.z);
+        slot.rig.update(dt, elapsed, slot.cruiseSpeed);
+
+        if (
+          Math.abs(slot.z) < 2.35 &&
+          Math.abs(sim.truckX - LANE_XS[slot.lane]) < 1.8 &&
+          sim.invulnTimer <= 0 &&
+          sim.phase === 'DRIVING'
+        ) {
+          slot.active = false;
+          slot.rig.mesh.visible = false;
+          sim.invulnTimer = 1.1 + vSpec.shieldDurationBonus + (upg.suspensionLevel - 1) * 0.45;
+          sim.slowTimer = 1.05;
+          sim.shakeTimer = 0.48;
+          soundEngine.playHazardHit();
+          propsRef.current.onHazardHit();
+          showToast('Traffic Fender Bender! +1 ★', 'warn');
+        } else if (slot.z > 15 || slot.z < -175) {
+          slot.active = false;
+          slot.rig.mesh.visible = false;
+        }
+      }
+
+      // Sync live weather lighting & fog if toggled by user
+      if (rainNow !== appliedRain) {
+        appliedRain = rainNow;
+        env.setWeather(rainNow);
+        horizonRigRef.current?.setWeather(rainNow);
+        const showProceduralSky = !rainNow && !horizonRigRef.current;
+        skyDome.mesh.visible = showProceduralSky;
+        sunDisc.visible = showProceduralSky;
+        sunHalo.visible = showProceduralSky;
+        if (rainNow) {
+          scene.background = rainSkyColor;
+          expFog.color.copy(rainSkyColor);
+          expFog.density = 0.0074;
+          sun.intensity = 1.45;
+          hemi.intensity = 0.65;
+        } else {
+          scene.background = drySkyColor;
+          expFog.color.copy(drySkyColor);
+          expFog.density = 0.0048;
+          sun.intensity = 2.8;
+          hemi.intensity = 0.85;
+        }
+      }
+
       // Scroll Highway Road & Roadside Scenery
       env.updateScroll(distDelta, elapsed);
+
+      // Update continuous engine rumble, road hum & weather audio
+      soundEngine.updateDrivingAudio(
+        Math.round(sim.speed * 2.8),
+        braking,
+        sim.nitroTimer > 0,
+        rainNow
+      );
 
       // Update Double-Cab Pickup Visuals, Suspension Bounce, Pitch & Exhaust
       if (activeTruck) {
@@ -921,12 +1195,20 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
       window.cancelAnimationFrame(rafId);
       window.clearTimeout(swTimerId);
       ro.disconnect();
+      soundEngine.stopDrivingAudio();
       renderer.domElement.removeEventListener('webglcontextlost', onLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onRestored);
 
+      skyDome.dispose();
       env.dispose();
       tollgate.dispose();
       pool.forEach((p) => p.dispose());
+      trafficPool.forEach((t) => t.rig?.dispose());
+      if (horizonRigRef.current) {
+        scene.remove(horizonRigRef.current.mesh);
+        horizonRigRef.current.dispose();
+        horizonRigRef.current = null;
+      }
       if (truckRigRef.current) {
         truckRigRef.current.dispose();
         truckRigRef.current = null;
@@ -942,6 +1224,7 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
       envTarget.dispose();
       renderer.dispose();
       sceneRef.current = null;
+      envRef.current = null;
       tollgateRigRef.current = null;
     };
   }, [stage.id]);
@@ -1074,9 +1357,16 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
   ) => {
     const passTarget = Math.ceil(breachQuestions.length / 2); // >= 50% (2/4)
     const passed = finalCorrect >= passTarget;
+    const vSpec = getVehicleSpec(propsRef.current.selectedVehicle);
     const solarBonusMult = 1 + (propsRef.current.rigUpgrades.solarBoosterLevel - 1) * 0.15;
-    const bonusBountyCash = passed ? Math.round(stage.bountyCash * solarBonusMult) : 0;
-    const bonusBountyRep = passed ? Math.round(stage.bountyRep * solarBonusMult) : 0;
+    const bonusBountyCash = passed
+      ? Math.round(stage.bountyCash * solarBonusMult * vSpec.cashMult)
+      : 0;
+    const bonusBountyRep = passed
+      ? Math.round(stage.bountyRep * solarBonusMult * vSpec.repMult)
+      : 0;
+    const adjustedQuizCash = Math.round(finalQuizCash * vSpec.cashMult);
+    const adjustedQuizRep = Math.round(finalQuizRep * vSpec.repMult);
 
     onStageComplete({
       stage,
@@ -1085,8 +1375,8 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
       totalQuestions: breachQuestions.length,
       roadCash: simRef.current.roadCash,
       roadRep: simRef.current.roadRep,
-      quizCash: finalQuizCash + bonusBountyCash,
-      quizRep: finalQuizRep + bonusBountyRep,
+      quizCash: adjustedQuizCash + bonusBountyCash,
+      quizRep: adjustedQuizRep + bonusBountyRep,
       bestStreak: finalBest,
       missedAutopsies: finalMissed,
     });
@@ -1203,33 +1493,122 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
               <span className="text-slate-300">
                 Driver: <strong className="text-white">{avatar.name}</strong> ({avatar.roleLabel})
               </span>
-              <span className="text-slate-500">·</span>
-              <span className="font-semibold text-sky-300">{crewName}</span>
-            </div>
-            <div className="mt-1 flex items-center gap-2">
-              <div className="h-2 w-36 sm:w-52 overflow-hidden rounded-full bg-[#0B0E14] border border-white/10">
-                <div
-                  style={{ width: `${progressPct}%` }}
-                  className="h-full bg-gradient-to-r from-amber-500 to-emerald-400 transition-all duration-150"
-                />
+                <span className="text-slate-500">·</span>
+                <span className="font-semibold text-amber-300">{vehicleSpec.name}</span>
               </div>
-              <span className="font-mono-num text-[11px] font-semibold text-slate-300">
-                {distanceLeft > 0 ? `${distanceLeft}m to Tollgate` : 'AT TOLLGATE'}
-              </span>
+              <div className="mt-1.5 flex items-center gap-2.5">
+                <div className="relative h-2.5 w-36 sm:w-52 rounded-full bg-[#0B0E14] border border-white/15">
+                  <div
+                    style={{ width: `${progressPct}%` }}
+                    className="h-full rounded-full bg-gradient-to-r from-amber-500 to-emerald-400 transition-all duration-150"
+                  />
+                  {(selectedVehicle === 'pickup' ? photorealSprites?.side : activeVehicleSprite) && (
+                    <img
+                      src={
+                        (selectedVehicle === 'pickup'
+                          ? photorealSprites?.side?.dataUrl
+                          : activeVehicleSprite?.dataUrl) ?? ''
+                      }
+                      alt={`${vehicleSpec.name} progress indicator`}
+                      style={{ left: `calc(${progressPct}% - 14px)` }}
+                      className="pointer-events-none absolute -top-3.5 h-5 w-auto drop-shadow-[0_2px_2px_rgba(0,0,0,0.85)] transition-all duration-150"
+                    />
+                  )}
+                </div>
+                <span className="font-mono-num text-[11px] font-semibold text-slate-300">
+                  {distanceLeft > 0 ? `${distanceLeft}m to Tollgate` : 'AT TOLLGATE'}
+                </span>
+              </div>
             </div>
           </div>
-        </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            onExitToGarage();
-          }}
-          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-white/15 bg-[#0B0E14] px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-amber-400/50 hover:text-white whitespace-nowrap"
-        >
-          Change Driver / Stage
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* In-Cab Zaka FM Radio Selector: Off | Zimdancehall | Amapiano */}
+          <div
+            role="group"
+            aria-label="Zaka FM In-Cab Radio"
+            className="inline-flex items-center rounded-lg border border-white/15 bg-[#0B0E14] p-0.5 text-[11px] font-semibold"
+          >
+            <span className="inline-flex items-center gap-1 px-2 text-amber-400">
+              <Radio className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Zaka FM</span>
+            </span>
+            {(
+              [
+                { id: 'off', label: 'Off' },
+                { id: 'zimdancehall', label: 'Zimdancehall' },
+                { id: 'amapiano', label: 'Amapiano' },
+              ] as const
+            ).map((st) => {
+              const active = zakaStation === st.id;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => handleSelectZakaStation(st.id)}
+                  className={`min-h-[32px] rounded-md px-2 py-1 transition whitespace-nowrap ${
+                    active
+                      ? st.id === 'off'
+                        ? 'bg-slate-700 text-white'
+                        : 'bg-amber-500 text-black font-bold'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {st.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Clear Bushveld / Rainy Storm Weather Toggle */}
+          <button
+            type="button"
+            onClick={handleToggleWeather}
+            aria-label={isRaining ? 'Switch to clear weather' : 'Switch to rainy weather'}
+            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
+              isRaining
+                ? 'border-sky-400/60 bg-sky-500/20 text-sky-200 hover:bg-sky-500/30'
+                : 'border-white/15 bg-[#0B0E14] text-amber-200 hover:border-amber-400/50 hover:text-white'
+            }`}
+          >
+            {isRaining ? (
+              <>
+                <CloudRain className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+                <span>Rain</span>
+              </>
+            ) : (
+              <>
+                <Sun className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                <span>Clear</span>
+              </>
+            )}
+          </button>
+
+          {onOpenGarageModal && (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onOpenGarageModal();
+              }}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-amber-400/50 bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-300 transition hover:bg-amber-500/25 whitespace-nowrap"
+            >
+              <Car className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Garage / Switch Ride</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onExitToGarage();
+            }}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-white/15 bg-[#0B0E14] px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-amber-400/50 hover:text-white whitespace-nowrap"
+          >
+            Stages &amp; Lobby
+          </button>
+        </div>
       </div>
 
       {/* 3D Highway Viewport (Zero backdrop-filter over WebGL canvas) */}
@@ -1252,10 +1631,27 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
 
         {/* Top-Left Speedometer & Haul HUD */}
         <div className="pointer-events-none absolute top-3 left-3 flex flex-col gap-2">
-          <div className="flex items-center gap-3 rounded-lg border border-white/15 bg-[#0B0E14]/90 px-3 py-1.5 font-mono-num text-xs">
+          <div className="flex items-center gap-2.5 rounded-lg border border-white/15 bg-[#0B0E14]/90 px-3 py-1.5 font-mono-num text-xs">
+            {(selectedVehicle === 'pickup' ? photorealSprites?.side : activeVehicleSprite) && (
+              <div className="relative flex flex-col items-center shrink-0">
+                <img
+                  src={
+                    (selectedVehicle === 'pickup'
+                      ? photorealSprites?.side?.dataUrl
+                      : activeVehicleSprite?.dataUrl) ?? ''
+                  }
+                  alt={vehicleSpec.name}
+                  className="h-5 w-auto object-contain"
+                />
+                <span className="h-0.5 w-7 rounded-full bg-black/80 blur-[1px] -mt-0.5" />
+              </div>
+            )}
             <span className="inline-flex items-center gap-1 font-bold text-amber-300">
               <Gauge className="h-3.5 w-3.5" aria-hidden="true" />
               {speedKmh} km/h
+            </span>
+            <span className="hidden sm:inline text-[10px] font-bold text-amber-200/80">
+              {vehicleSpec.badgeText}
             </span>
             <span className="text-slate-600">|</span>
             <span className="font-bold text-emerald-400">+${roadHaul.cash}</span>

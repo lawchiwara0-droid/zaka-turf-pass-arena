@@ -31,6 +31,216 @@ function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingCo
   return [c, c.getContext('2d')!];
 }
 
+function makeTex(
+  canvas: HTMLCanvasElement,
+  repX = 1,
+  repY = 1,
+  aniso = 4,
+  isLinearData = false
+): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = isLinearData ? THREE.NoColorSpace : THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repX, repY);
+  tex.anisotropy = aniso;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createLateriteEarthPBR(repX = 2, repY = 1): {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+} {
+  const [c, ctx] = makeCanvas(256, 256);
+  const [bc, bctx] = makeCanvas(256, 256);
+
+  const grad = ctx.createLinearGradient(0, 0, 256, 256);
+  grad.addColorStop(0, '#7a3f25');
+  grad.addColorStop(0.5, '#86482b');
+  grad.addColorStop(1, '#6b351e');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+
+  bctx.fillStyle = '#808080';
+  bctx.fillRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 680; i++) {
+    const x = (i * 79) % 256;
+    const y = (i * 149) % 256;
+    const r = 1.5 + (i % 3);
+    ctx.fillStyle =
+      i % 3 === 0
+        ? 'rgba(155, 92, 56, 0.35)'
+        : i % 2 === 0
+        ? 'rgba(58, 25, 11, 0.34)'
+        : 'rgba(128, 68, 36, 0.3)';
+    ctx.fillRect(x, y, r, r);
+
+    bctx.fillStyle = i % 2 === 0 ? 'rgba(215, 215, 215, 0.45)' : 'rgba(40, 40, 40, 0.45)';
+    bctx.fillRect(x, y, r, r);
+  }
+
+  for (let i = 0; i < 42; i++) {
+    const gx = ((i * 97 + 13) % 240) + 8;
+    const gy = ((i * 173 + 21) % 240) + 8;
+    ctx.strokeStyle = i % 2 === 0 ? '#786c36' : '#585c2d';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(gx, gy);
+    ctx.lineTo(gx - 3, gy - 7);
+    ctx.moveTo(gx, gy);
+    ctx.lineTo(gx + 1, gy - 8);
+    ctx.stroke();
+  }
+
+  return {
+    map: makeTex(c, repX, repY, 4, false),
+    bumpMap: makeTex(bc, repX, repY, 4, true),
+  };
+}
+
+function createCorrugatedZincPBR(
+  baseHex = '#823b2a',
+  shadowHex = '#522217',
+  highlightHex = '#a65541'
+): {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+} {
+  const [c, ctx] = makeCanvas(256, 256);
+  const [bc, bctx] = makeCanvas(256, 256);
+  const [rc, rctx] = makeCanvas(256, 256);
+
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 256, 256);
+  bctx.fillStyle = '#808080';
+  bctx.fillRect(0, 0, 256, 256);
+  rctx.fillStyle = '#909090';
+  rctx.fillRect(0, 0, 256, 256);
+
+  const ribW = 16;
+  for (let x = 0; x < 256; x += ribW) {
+    const g = ctx.createLinearGradient(x, 0, x + ribW, 0);
+    g.addColorStop(0, shadowHex);
+    g.addColorStop(0.35, highlightHex);
+    g.addColorStop(0.65, baseHex);
+    g.addColorStop(1, shadowHex);
+    ctx.fillStyle = g;
+    ctx.fillRect(x, 0, ribW, 256);
+
+    const bg = bctx.createLinearGradient(x, 0, x + ribW, 0);
+    bg.addColorStop(0, '#2a2a2a');
+    bg.addColorStop(0.5, '#f0f0f0');
+    bg.addColorStop(1, '#2a2a2a');
+    bctx.fillStyle = bg;
+    bctx.fillRect(x, 0, ribW, 256);
+  }
+
+  // Subtle weathered oxidation/rust streaks along sheet laps
+  for (let i = 0; i < 48; i++) {
+    const rx = (i * 53) % 248;
+    const ry = (i * 97) % 220;
+    ctx.fillStyle = 'rgba(110, 52, 24, 0.28)';
+    ctx.fillRect(rx, ry, 5, 22);
+    rctx.fillStyle = 'rgba(235, 235, 235, 0.55)';
+    rctx.fillRect(rx, ry, 5, 22);
+  }
+
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+  ctx.fillRect(0, 124, 256, 4);
+
+  return {
+    map: makeTex(c, 3, 2, 4, false),
+    bumpMap: makeTex(bc, 3, 2, 4, true),
+    roughnessMap: makeTex(rc, 3, 2, 4, true),
+  };
+}
+
+function createPlasterBrickPBR(): THREE.CanvasTexture {
+  const [bc, bctx] = makeCanvas(256, 256);
+  bctx.fillStyle = '#929292';
+  bctx.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 32) {
+    bctx.fillStyle = '#555555';
+    bctx.fillRect(0, y, 256, 2);
+    const offset = (y / 32) % 2 === 0 ? 0 : 32;
+    for (let x = offset; x < 256; x += 64) {
+      bctx.fillRect(x, y, 2, 32);
+    }
+  }
+  for (let i = 0; i < 450; i++) {
+    bctx.fillStyle = i % 2 === 0 ? 'rgba(220,220,220,0.22)' : 'rgba(60,60,60,0.22)';
+    bctx.fillRect((i * 67) % 256, (i * 113) % 256, 3, 3);
+  }
+  return makeTex(bc, 2, 2, 4, true);
+}
+
+function createThatchTexture(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
+  const [c, ctx] = makeCanvas(256, 256);
+  const [bc, bctx] = makeCanvas(256, 256);
+  ctx.fillStyle = '#9e7a43';
+  ctx.fillRect(0, 0, 256, 256);
+  bctx.fillStyle = '#707070';
+  bctx.fillRect(0, 0, 256, 256);
+
+  for (let y = 0; y < 256; y += 32) {
+    ctx.fillStyle = 'rgba(68, 46, 18, 0.32)';
+    ctx.fillRect(0, y, 256, 4);
+    bctx.fillStyle = '#383838';
+    bctx.fillRect(0, y, 256, 4);
+    for (let x = 0; x < 256; x += 6) {
+      ctx.strokeStyle =
+        (x + y) % 12 === 0 ? '#bfa065' : (x + y) % 18 === 0 ? '#6e4e20' : '#a37e42';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + ((x % 3) - 1) * 2, y + 32);
+      ctx.stroke();
+
+      bctx.strokeStyle = (x + y) % 12 === 0 ? '#dcdcdc' : '#585858';
+      bctx.lineWidth = 2;
+      bctx.beginPath();
+      bctx.moveTo(x, y);
+      bctx.lineTo(x + ((x % 3) - 1) * 2, y + 32);
+      bctx.stroke();
+    }
+  }
+  return {
+    map: makeTex(c, 4, 2, 4, false),
+    bumpMap: makeTex(bc, 4, 2, 4, true),
+  };
+}
+
+function createTimberBarkTexture(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
+  const [c, ctx] = makeCanvas(128, 256);
+  const [bc, bctx] = makeCanvas(128, 256);
+  ctx.fillStyle = '#4f3624';
+  ctx.fillRect(0, 0, 128, 256);
+  bctx.fillStyle = '#808080';
+  bctx.fillRect(0, 0, 128, 256);
+
+  for (let x = 0; x < 128; x += 8) {
+    ctx.fillStyle = x % 16 === 0 ? '#3a2517' : '#63442e';
+    ctx.fillRect(x, 0, 4, 256);
+    bctx.fillStyle = x % 16 === 0 ? '#353535' : '#c8c8c8';
+    bctx.fillRect(x, 0, 4, 256);
+  }
+  for (let i = 0; i < 80; i++) {
+    const x = (i * 47) % 120;
+    const y = (i * 83) % 240;
+    ctx.fillStyle = 'rgba(24, 14, 8, 0.42)';
+    ctx.fillRect(x, y, 3, 18);
+    bctx.fillStyle = '#202020';
+    bctx.fillRect(x, y, 3, 18);
+  }
+  return {
+    map: makeTex(c, 1, 2, 4, false),
+    bumpMap: makeTex(bc, 1, 2, 4, true),
+  };
+}
+
 function makeSignTexture(
   title: string,
   subtitle: string,
@@ -219,11 +429,35 @@ export function createAnimatedCharacterRig(
   const leftArm = buildArm(isFemale ? -0.3 : -0.35);
   const rightArm = buildArm(isFemale ? 0.3 : 0.35);
 
-  // Head + Track-Specific Hair / Headwear
+  // Head + Pixar-Style Expressive Eyes/Brows + Track-Specific Hair / Headwear
   const headGroup = new THREE.Group();
   headGroup.position.set(0, 1.66, 0);
-  const head = new THREE.Mesh(geo(new THREE.SphereGeometry(0.19, 14, 14)), skinMat);
+  const head = new THREE.Mesh(geo(new THREE.SphereGeometry(0.19, 16, 16)), skinMat);
   headGroup.add(head);
+
+  const scleraMat = mat(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 }));
+  const pupilMat = mat(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2 }));
+  const browMat = mat(new THREE.MeshStandardMaterial({ color: 0x1a100c, roughness: 0.85 }));
+  const scleraGeo = geo(new THREE.SphereGeometry(0.036, 8, 8));
+  const pupilGeo = geo(new THREE.SphereGeometry(0.02, 8, 8));
+  const browGeo = geo(new THREE.BoxGeometry(0.065, 0.018, 0.02));
+  for (const ex of [-0.068, 0.068]) {
+    const sclera = new THREE.Mesh(scleraGeo, scleraMat);
+    sclera.position.set(ex, 0.025, 0.165);
+    sclera.scale.set(1, 1.15, 0.65);
+    const pupil = new THREE.Mesh(pupilGeo, pupilMat);
+    pupil.position.set(ex, 0.025, 0.184);
+    const brow = new THREE.Mesh(browGeo, browMat);
+    brow.position.set(ex, 0.075, 0.172);
+    brow.rotation.z = ex < 0 ? 0.12 : -0.12;
+    headGroup.add(sclera, pupil, brow);
+  }
+  const smile = new THREE.Mesh(
+    geo(new THREE.BoxGeometry(0.085, 0.02, 0.02)),
+    mat(new THREE.MeshStandardMaterial({ color: 0xfff1f2, roughness: 0.4 }))
+  );
+  smile.position.set(0, -0.06, 0.176);
+  headGroup.add(smile);
 
   if (track === 'primary') {
     const darkHairMat = mat(new THREE.MeshStandardMaterial({ color: 0x1a100c, roughness: 0.88 }));
@@ -360,10 +594,34 @@ export function createDistrictLandmarkCluster(
     return m;
   };
 
+  const earthPBR = createLateriteEarthPBR(2, 1);
+  const thatchPBR = createThatchTexture();
+  const timberPBR = createTimberBarkTexture();
+  const plasterBump = createPlasterBrickPBR();
+  const roofTerraPBR = createCorrugatedZincPBR('#7d3726', '#4a1d13', '#a1503c');
+  const roofSilverPBR = createCorrugatedZincPBR('#707984', '#404852', '#9ea8b4');
+  disposables.push(
+    earthPBR.map,
+    earthPBR.bumpMap,
+    thatchPBR.map,
+    thatchPBR.bumpMap,
+    timberPBR.map,
+    timberPBR.bumpMap,
+    plasterBump,
+    roofTerraPBR.map,
+    roofTerraPBR.bumpMap,
+    roofTerraPBR.roughnessMap,
+    roofSilverPBR.map,
+    roofSilverPBR.bumpMap,
+    roofSilverPBR.roughnessMap
+  );
+
   // Shared red-earth farm feeder road connecting landmark toward tar shoulder
   const earthRoadMat = mat(
     new THREE.MeshStandardMaterial({
-      color: 0x8f4c2c,
+      map: earthPBR.map,
+      bumpMap: earthPBR.bumpMap,
+      bumpScale: 0.06,
       roughness: 0.94,
       polygonOffset: true,
       polygonOffsetFactor: -1,
@@ -375,25 +633,78 @@ export function createDistrictLandmarkCluster(
   earthFeeder.receiveShadow = true;
   root.add(earthFeeder);
 
-  // Common materials
-  const wallClayMat = mat(new THREE.MeshStandardMaterial({ color: 0xd9c2a3, roughness: 0.9 }));
-  const wallBaseMat = mat(new THREE.MeshStandardMaterial({ color: 0x9c5534, roughness: 0.92 }));
-  const thatchMat = mat(new THREE.MeshStandardMaterial({ color: 0xb68b4c, roughness: 0.95 }));
-  const thatchTrimMat = mat(new THREE.MeshStandardMaterial({ color: 0x8d6731, roughness: 0.95 }));
-  const timberMat = mat(new THREE.MeshStandardMaterial({ color: 0x4b2e1b, roughness: 0.88 }));
+  // Grounded PBR architectural & natural materials
+  const wallClayMat = mat(
+    new THREE.MeshStandardMaterial({
+      color: 0xd1c4aa,
+      bumpMap: plasterBump,
+      bumpScale: 0.035,
+      roughness: 0.92,
+    })
+  );
+  const wallBaseMat = mat(
+    new THREE.MeshStandardMaterial({
+      color: 0x7c4328,
+      bumpMap: plasterBump,
+      bumpScale: 0.04,
+      roughness: 0.94,
+    })
+  );
+  const thatchMat = mat(
+    new THREE.MeshStandardMaterial({
+      map: thatchPBR.map,
+      bumpMap: thatchPBR.bumpMap,
+      bumpScale: 0.08,
+      roughness: 0.96,
+    })
+  );
+  const thatchTrimMat = mat(
+    new THREE.MeshStandardMaterial({
+      map: thatchPBR.map,
+      bumpMap: thatchPBR.bumpMap,
+      bumpScale: 0.08,
+      color: 0xb89660,
+      roughness: 0.96,
+    })
+  );
+  const timberMat = mat(
+    new THREE.MeshStandardMaterial({
+      map: timberPBR.map,
+      bumpMap: timberPBR.bumpMap,
+      bumpScale: 0.06,
+      roughness: 0.92,
+    })
+  );
   const roofSheetMat = mat(
-    new THREE.MeshStandardMaterial({ color: 0x993827, roughness: 0.48, metalness: 0.35 })
+    new THREE.MeshStandardMaterial({
+      map: roofTerraPBR.map,
+      bumpMap: roofTerraPBR.bumpMap,
+      bumpScale: 0.055,
+      roughnessMap: roofTerraPBR.roughnessMap,
+      roughness: 0.62,
+      metalness: 0.42,
+    })
+  );
+  const roofZincSilverMat = mat(
+    new THREE.MeshStandardMaterial({
+      map: roofSilverPBR.map,
+      bumpMap: roofSilverPBR.bumpMap,
+      bumpScale: 0.055,
+      roughnessMap: roofSilverPBR.roughnessMap,
+      roughness: 0.54,
+      metalness: 0.65,
+    })
   );
   const solarMat = mat(
     new THREE.MeshPhysicalMaterial({
-      color: 0x0c4a6e,
-      roughness: 0.16,
+      color: 0x0c3452,
+      roughness: 0.14,
       metalness: 0.85,
       clearcoat: 1.0,
     })
   );
   const chromeFrameMat = mat(
-    new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.25, metalness: 0.85 })
+    new THREE.MeshStandardMaterial({ color: 0xc8d0d8, roughness: 0.25, metalness: 0.85 })
   );
 
   let characterTrack: TrackId = 'elder';
@@ -435,23 +746,30 @@ export function createDistrictLandmarkCluster(
     solarCells.position.copy(solarFrame.position);
     solarCells.position.y += 0.03;
     solarCells.rotation.copy(solarFrame.rotation);
-    // Blue JoJo water tank on stand
+    // Olive-slate JoJo water tank on stand
     const tankStand = new THREE.Mesh(geo(new THREE.BoxGeometry(1.4, 1.2, 1.4)), timberMat);
     tankStand.position.set(-side * 3.6, 0.6, 1.4);
     const waterTank = new THREE.Mesh(
       geo(new THREE.CylinderGeometry(0.68, 0.68, 1.65, 14)),
-      mat(new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4 }))
+      mat(new THREE.MeshStandardMaterial({ color: 0x1d4e6b, roughness: 0.48 }))
     );
     waterTank.position.set(-side * 3.6, 2.0, 1.4);
     house.add(body, houseRoof, solarFrame, solarCells, tankStand, waterTank);
     root.add(house);
   } else if (kind === 'maize_plot') {
     characterTrack = 'hustler';
-    // Cultivated soil bed + rows of green maize stalks + golden tassels + wooden fence
-    const soilBedMat = mat(new THREE.MeshStandardMaterial({ color: 0x4e2d1a, roughness: 0.96 }));
-    const stalkMat = mat(new THREE.MeshStandardMaterial({ color: 0x2f7d32, roughness: 0.8 }));
-    const leafMat = mat(new THREE.MeshStandardMaterial({ color: 0x43a047, roughness: 0.78 }));
-    const tasselMat = mat(new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.7 }));
+    // Cultivated laterite soil bed + dry-season/late-summer olive maize stalks + golden tassels + timber fence
+    const soilBedMat = mat(
+      new THREE.MeshStandardMaterial({
+        color: 0x4b2a19,
+        bumpMap: earthPBR.bumpMap,
+        bumpScale: 0.05,
+        roughness: 0.96,
+      })
+    );
+    const stalkMat = mat(new THREE.MeshStandardMaterial({ color: 0x485e2e, roughness: 0.85 }));
+    const leafMat = mat(new THREE.MeshStandardMaterial({ color: 0x566c36, roughness: 0.82 }));
+    const tasselMat = mat(new THREE.MeshStandardMaterial({ color: 0xb58d38, roughness: 0.78 }));
 
     const plotBase = new THREE.Mesh(geo(new THREE.BoxGeometry(9.5, 0.16, 10.5)), soilBedMat);
     plotBase.position.set(side * 2.5, 0.08, 0);
@@ -493,69 +811,121 @@ export function createDistrictLandmarkCluster(
     root.add(rail);
   } else if (kind === 'jerera_market') {
     characterTrack = 'hustler';
-    // Jerera Market Stalls with colored awnings, produce crates & market sign
-    const awningColors = [0xf59e0b, 0x10b981];
-    for (let s = 0; s < 2; s++) {
-      const zPos = s === 0 ? -2.9 : 2.9;
-      const stall = new THREE.Group();
-      stall.position.set(side * 1.6, 0, zPos);
+    // Weathered Zimbabwean plaster-brick Tuckshops with raised concrete verandas, corrugated iron roofs & realistic reflective windows
+    const shopWallColors = [0xd4c7ad, 0xc7ccd1];
+    const shopTrimColors = [0xa86b28, 0x3b586e];
+    const concreteMat = mat(
+      new THREE.MeshStandardMaterial({
+        color: 0x9ca3af,
+        bumpMap: plasterBump,
+        bumpScale: 0.03,
+        roughness: 0.92,
+      })
+    );
+    const darkDoorMat = mat(new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.78 }));
+    const shopGlassMat = mat(
+      new THREE.MeshPhysicalMaterial({
+        color: 0x102030,
+        roughness: 0.08,
+        metalness: 0.35,
+        clearcoat: 1.0,
+        envMapIntensity: 1.6,
+      })
+    );
 
-      const postGeo = geo(new THREE.BoxGeometry(0.16, 2.6, 0.16));
-      for (const [px, pz] of [
-        [-1.8, -1.6],
-        [1.8, -1.6],
-        [-1.8, 1.6],
-        [1.8, 1.6],
-      ]) {
-        const post = new THREE.Mesh(postGeo, timberMat);
-        post.position.set(px, 1.3, pz);
-        stall.add(post);
+    for (let s = 0; s < 2; s++) {
+      const zPos = s === 0 ? -3.1 : 3.1;
+      const tuckshop = new THREE.Group();
+      tuckshop.position.set(side * 2.2, 0, zPos);
+
+      // Raised concrete veranda slab extending toward the road (-side)
+      const veranda = new THREE.Mesh(geo(new THREE.BoxGeometry(5.6, 0.28, 4.4)), concreteMat);
+      veranda.position.set(-side * 0.6, 0.14, 0);
+      tuckshop.add(veranda);
+
+      // Main weathered brick-plaster tuckshop structure behind veranda
+      const shopBody = new THREE.Mesh(
+        geo(new THREE.BoxGeometry(3.4, 2.7, 4.0)),
+        mat(
+          new THREE.MeshStandardMaterial({
+            color: shopWallColors[s],
+            bumpMap: plasterBump,
+            bumpScale: 0.04,
+            roughness: 0.9,
+          })
+        )
+      );
+      shopBody.position.set(side * 0.45, 1.63, 0);
+      const shopBand = new THREE.Mesh(
+        geo(new THREE.BoxGeometry(3.48, 0.55, 4.08)),
+        mat(
+          new THREE.MeshStandardMaterial({
+            color: shopTrimColors[s],
+            bumpMap: plasterBump,
+            bumpScale: 0.03,
+            roughness: 0.85,
+          })
+        )
+      );
+      shopBand.position.set(side * 0.45, 0.55, 0);
+
+      // Shop window & doorway facing road
+      const win = new THREE.Mesh(geo(new THREE.BoxGeometry(0.14, 1.0, 1.4)), shopGlassMat);
+      win.position.set(-side * 1.24, 1.85, -0.8);
+      const door = new THREE.Mesh(geo(new THREE.BoxGeometry(0.14, 2.0, 0.95)), darkDoorMat);
+      door.position.set(-side * 1.24, 1.28, 1.0);
+
+      // Veranda pillars supporting sloped corrugated iron veranda overhang roof
+      const pillarMat = mat(
+        new THREE.MeshStandardMaterial({ color: shopTrimColors[s], roughness: 0.78 })
+      );
+      const pillarGeo = geo(new THREE.CylinderGeometry(0.12, 0.14, 2.65, 10));
+      for (const pz of [-1.85, 0, 1.85]) {
+        const pillar = new THREE.Mesh(pillarGeo, pillarMat);
+        pillar.position.set(-side * 3.1, 1.6, pz);
+        tuckshop.add(pillar);
       }
 
-      const awning = new THREE.Mesh(
-        geo(new THREE.BoxGeometry(4.3, 0.14, 3.8)),
-        mat(new THREE.MeshStandardMaterial({ color: awningColors[s], roughness: 0.55 }))
+      const zincRoof = new THREE.Mesh(
+        geo(new THREE.BoxGeometry(5.8, 0.16, 4.7)),
+        s === 0 ? roofZincSilverMat : roofSheetMat
       );
-      awning.position.y = 2.65;
-      awning.rotation.z = side * 0.16;
+      zincRoof.position.set(-side * 0.65, 3.08, 0);
+      zincRoof.rotation.z = side * 0.14;
 
-      const counter = new THREE.Mesh(geo(new THREE.BoxGeometry(1.1, 0.95, 3.4)), timberMat);
-      counter.position.set(-side * 1.1, 0.48, 0);
-
-      // Produce baskets & crates on counter
+      // Display counter + sun-muted produce crates & woven baskets on the veranda
+      const counter = new THREE.Mesh(geo(new THREE.BoxGeometry(0.95, 0.85, 2.8)), timberMat);
+      counter.position.set(-side * 2.1, 0.7, -0.3);
       const crateMat = mat(
-        new THREE.MeshStandardMaterial({ color: s === 0 ? 0xdc2626 : 0x16a34a, roughness: 0.72 })
+        new THREE.MeshStandardMaterial({ color: s === 0 ? 0x8f3328 : 0x456334, roughness: 0.82 })
       );
-      const basketMat = mat(new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.88 }));
-      const crate = new THREE.Mesh(geo(new THREE.BoxGeometry(0.75, 0.42, 0.9)), crateMat);
-      crate.position.set(-side * 1.1, 1.15, -0.7);
-      const basket = new THREE.Mesh(
-        geo(new THREE.CylinderGeometry(0.42, 0.3, 0.45, 10)),
-        basketMat
-      );
-      basket.position.set(-side * 1.1, 1.15, 0.75);
+      const basketMat = mat(new THREE.MeshStandardMaterial({ color: 0xa3783b, roughness: 0.9 }));
+      const crate = new THREE.Mesh(geo(new THREE.BoxGeometry(0.7, 0.4, 0.85)), crateMat);
+      crate.position.set(-side * 2.1, 1.32, -0.9);
+      const basket = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.4, 0.28, 0.44, 10)), basketMat);
+      basket.position.set(-side * 2.1, 1.32, 0.35);
 
-      stall.add(awning, counter, crate, basket);
-      root.add(stall);
+      tuckshop.add(shopBody, shopBand, win, door, zincRoof, counter, crate, basket);
+      root.add(tuckshop);
     }
 
     // Jerera Market Signboard facing road
     const signTex = makeSignTexture(
-      'JERERA MARKET',
+      'JERERA TUCKSHOP',
       'FRESH PRODUCE & SOLAR HUB',
-      '#0B0E14',
-      '#F59E0B',
-      '#F4F1EA'
+      '#181A1F',
+      '#C28B37',
+      '#EAE5D9'
     );
     disposables.push(signTex);
     const signBoard = new THREE.Mesh(
       geo(new THREE.BoxGeometry(0.18, 1.6, 4.4)),
-      mat(new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.5 }))
+      mat(new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.65 }))
     );
-    signBoard.position.set(-side * 0.8, 2.2, 0);
+    signBoard.position.set(-side * 1.4, 2.35, 0);
     signBoard.rotation.y = side > 0 ? -0.35 : 0.35;
-    const signPost = new THREE.Mesh(geo(new THREE.BoxGeometry(0.22, 2.4, 0.22)), timberMat);
-    signPost.position.set(-side * 0.8, 1.2, 0);
+    const signPost = new THREE.Mesh(geo(new THREE.BoxGeometry(0.22, 2.5, 0.22)), timberMat);
+    signPost.position.set(-side * 1.4, 1.25, 0);
     root.add(signBoard, signPost);
   } else {
     characterTrack = side < 0 ? 'primary' : 'educator';
@@ -563,14 +933,29 @@ export function createDistrictLandmarkCluster(
     const school = new THREE.Group();
     school.position.set(side * 3.4, 0, 0);
 
-    const wallMat = mat(new THREE.MeshStandardMaterial({ color: 0xf1e9d2, roughness: 0.85 }));
-    const trimBandMat = mat(new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.7 }));
+    const wallMat = mat(
+      new THREE.MeshStandardMaterial({
+        color: 0xd8ceb8,
+        bumpMap: plasterBump,
+        bumpScale: 0.035,
+        roughness: 0.9,
+      })
+    );
+    const trimBandMat = mat(
+      new THREE.MeshStandardMaterial({
+        color: 0x2a5b58,
+        bumpMap: plasterBump,
+        bumpScale: 0.03,
+        roughness: 0.82,
+      })
+    );
     const windowMat = mat(
       new THREE.MeshPhysicalMaterial({
-        color: 0x1e3a5f,
-        roughness: 0.15,
-        metalness: 0.65,
+        color: 0x102030,
+        roughness: 0.08,
+        metalness: 0.35,
         clearcoat: 1.0,
+        envMapIntensity: 1.6,
       })
     );
 
@@ -602,14 +987,14 @@ export function createDistrictLandmarkCluster(
     const signTex = makeSignTexture(
       side < 0 ? 'ZAKA PRIMARY HUB' : 'DANDA SECONDARY',
       'ZAKA DISTRICT SCHOOLS HUB',
-      '#0F172A',
-      '#38BDF8',
-      '#F8FAFC'
+      '#181C24',
+      '#94A3B8',
+      '#EAE5D9'
     );
     disposables.push(signTex);
     const schoolSign = new THREE.Mesh(
       geo(new THREE.BoxGeometry(0.16, 1.35, 4.2)),
-      mat(new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.45 }))
+      mat(new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.62 }))
     );
     schoolSign.position.set(-side * 3.55, 2.75, 0);
     schoolSign.rotation.y = side > 0 ? -0.25 : 0.25;

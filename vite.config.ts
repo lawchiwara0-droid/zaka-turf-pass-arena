@@ -27,6 +27,7 @@ async function compileOffline3dBundle(rootDir: string): Promise<OfflineBundlePay
       emptyOutDir: false,
       minify: 'esbuild',
       cssCodeSplit: false,
+      assetsInlineLimit: 4 * 1024 * 1024,
       rollupOptions: {
         input: path.resolve(rootDir, 'src/offlineEntry.tsx'),
         output: {
