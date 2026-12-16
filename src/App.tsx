@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { ArenaPlayView, DuelRunSummary, SoloRunSummary } from './components/ArenaPlayView';
+import { DailyMissionsBoard } from './components/DailyMissionsBoard';
 import { DuelSetupConfig, DuelSetupModal } from './components/DuelSetupModal';
 import { GarageFleetModal } from './components/GarageFleetModal';
 import { HighwayRunner3D, StageBreachOutcome } from './components/HighwayRunner3D';
@@ -32,6 +33,15 @@ import { TitleSplashScreen } from './components/TitleSplashScreen';
 import { TopHudBar } from './components/TopHudBar';
 import { ZakaSchoolSelector } from './components/ZakaSchoolSelector';
 import { ZakaTurfMap } from './components/ZakaTurfMap';
+import {
+  DAILY_SWEEP_BONUS_CASH,
+  DAILY_SWEEP_BONUS_REP,
+  DailyHustleMission,
+  classifyQuestionCategory,
+  generateDailyMissions,
+  getLocalDateKey,
+  getPreviousDateKey,
+} from './data/dailyMissions';
 import { HIGHWAY_STAGES, stageToTerritory } from './data/highwayStages';
 import {
   ZAKA_PRIMARY_SCHOOLS,
@@ -60,6 +70,7 @@ import {
   TrackId,
   VehicleId,
   ViewMode,
+  ZimsecCategoryId,
 } from './types/game';
 import {
   OtaQuestionPack,
@@ -71,6 +82,7 @@ import {
 import { soundEngine } from './utils/soundEngine';
 import {
   DEFAULT_PROGRESS,
+  ensureCurrentDailyMissions,
   loadCustomQuestions,
   loadProgress,
   sampleQuestionsForTrack,
@@ -102,6 +114,10 @@ export default function App() {
   // Active Highway Run state
   const [highwayKey, setHighwayKey] = useState<number>(0);
   const [breachQuestions, setBreachQuestions] = useState<Question[]>([]);
+  const [focusedMission, setFocusedMission] = useState<{
+    categoryId: ZimsecCategoryId;
+    label: string;
+  } | null>(null);
 
   // Active Turf / Duel Match state
   const [matchKey, setMatchKey] = useState<number>(0);
@@ -217,7 +233,10 @@ export default function App() {
   };
 
   // Launch 3D Highway Chase Stage
-  const launchHighwayStage = (stageNum: number) => {
+  const launchHighwayStage = (
+    stageNum: number,
+    focus: { categoryId: ZimsecCategoryId; label: string } | null = null
+  ) => {
     const stg = HIGHWAY_STAGES.find((s) => s.stageNumber === stageNum) ?? HIGHWAY_STAGES[0];
     const isPrimaryActive =
       progress.selectedTrack === 'primary' ||
@@ -233,8 +252,10 @@ export default function App() {
         schoolTier: isPrimaryActive ? 'primary' : progress.schoolTier,
         crewName: progress.crewName,
         otaQuestions,
+        preferredCategory: focus?.categoryId,
       }
     );
+    setFocusedMission(focus);
     setSelectedStageNum(stg.stageNumber);
     setBreachQuestions(qs);
     setHighwayKey((k) => k + 1);
@@ -394,7 +415,8 @@ export default function App() {
   const launchSoloRun = (
     territory: Territory,
     questionCount: number,
-    meta: ActiveMissionMeta
+    meta: ActiveMissionMeta,
+    focus: { categoryId: ZimsecCategoryId; label: string } | null = null
   ) => {
     const isPrimaryActive =
       progress.selectedTrack === 'primary' ||
@@ -410,8 +432,10 @@ export default function App() {
         schoolTier: isPrimaryActive ? 'primary' : progress.schoolTier,
         crewName: progress.crewName,
         otaQuestions,
+        preferredCategory: focus?.categoryId,
       }
     );
+    setFocusedMission(focus);
     setActiveTerritory(territory);
     setActiveMissionMeta(meta);
     setSoloQuestions(qs);
@@ -526,15 +550,116 @@ export default function App() {
     if (playMode === 'duel' && duelConfig) {
       handleStartDuel(duelConfig);
     } else if (soloSummary?.missionMeta?.sourceView === 'highway') {
-      launchHighwayStage(selectedStageNum);
+      launchHighwayStage(selectedStageNum, focusedMission);
     } else if (soloSummary) {
       launchSoloRun(
         soloSummary.territory,
         soloSummary.missionMeta?.questionCount ?? 7,
-        soloSummary.missionMeta ?? { kind: 'turf', questionCount: 7, sourceView: viewMode }
+        soloSummary.missionMeta ?? { kind: 'turf', questionCount: 7, sourceView: viewMode },
+        focusedMission
       );
     } else {
       handleStartSoloMission();
+    }
+  };
+
+  // Daily District Hustle Missions Handlers
+  const handleRecordQuestionProgress = (question: Question, isCorrect: boolean) => {
+    if (!isCorrect) return;
+    const categoryId = classifyQuestionCategory(question);
+    setProgress((prev) => {
+      const currentDaily = ensureCurrentDailyMissions(prev.dailyMissions, getLocalDateKey());
+      const prevHits = currentDaily.progressByCategory[categoryId] ?? 0;
+      return {
+        ...prev,
+        dailyMissions: {
+          ...currentDaily,
+          progressByCategory: {
+            ...currentDaily.progressByCategory,
+            [categoryId]: prevHits + 1,
+          },
+        },
+      };
+    });
+  };
+
+  const handleClaimDailyMission = (mission: DailyHustleMission) => {
+    setProgress((prev) => {
+      const todayKey = getLocalDateKey();
+      const currentDaily = ensureCurrentDailyMissions(prev.dailyMissions, todayKey);
+      if (mission.dateKey !== todayKey) return prev;
+      if (currentDaily.claimedMissionIds.includes(mission.id)) return prev;
+      const hits = currentDaily.progressByCategory[mission.categoryId] ?? 0;
+      if (hits < mission.targetCorrect) return prev;
+
+      const yesterdayKey = getPreviousDateKey(todayKey);
+      const nextStreak =
+        currentDaily.lastCompletedDateKey === todayKey
+          ? Math.max(1, currentDaily.streakDays)
+          : currentDaily.lastCompletedDateKey === yesterdayKey
+          ? currentDaily.streakDays + 1
+          : 1;
+
+      return {
+        ...prev,
+        bankroll: prev.bankroll + mission.rewardCash,
+        respect: prev.respect + mission.rewardRep,
+        dailyMissions: {
+          ...currentDaily,
+          claimedMissionIds: [...currentDaily.claimedMissionIds, mission.id],
+          streakDays: nextStreak,
+          lastCompletedDateKey: todayKey,
+        },
+      };
+    });
+  };
+
+  const handleClaimDailySweep = () => {
+    setProgress((prev) => {
+      const todayKey = getLocalDateKey();
+      const currentDaily = ensureCurrentDailyMissions(prev.dailyMissions, todayKey);
+      if (currentDaily.sweepBonusClaimed) return prev;
+
+      const isPrimaryActive =
+        prev.selectedTrack === 'primary' ||
+        prev.schoolTier === 'primary' ||
+        isPrimarySchoolName(prev.crewName);
+      const todaysMissions = generateDailyMissions(todayKey, isPrimaryActive);
+      const allClaimed = todaysMissions.every((m) =>
+        currentDaily.claimedMissionIds.includes(m.id)
+      );
+      if (!allClaimed) return prev;
+
+      return {
+        ...prev,
+        bankroll: prev.bankroll + DAILY_SWEEP_BONUS_CASH,
+        respect: prev.respect + DAILY_SWEEP_BONUS_REP,
+        dailyMissions: {
+          ...currentDaily,
+          sweepBonusClaimed: true,
+        },
+      };
+    });
+  };
+
+  const handleDailyDateRollover = (newDateKey: string) => {
+    setProgress((prev) => ({
+      ...prev,
+      dailyMissions: ensureCurrentDailyMissions(prev.dailyMissions, newDateKey),
+    }));
+  };
+
+  const handleLaunchCategoryRun = (categoryId: ZimsecCategoryId, missionTitle: string) => {
+    const focus = { categoryId, label: missionTitle };
+    if (viewMode === 'highway') {
+      launchHighwayStage(selectedStage.stageNumber, focus);
+    } else {
+      launchSoloRun(
+        selectedTerritory,
+        7,
+        { kind: 'turf', questionCount: 7, sourceView: 'menu' },
+        focus
+      );
     }
   };
 
@@ -1302,6 +1427,20 @@ export default function App() {
               </section>
             )}
 
+            <DailyMissionsBoard
+              dailyMissions={ensureCurrentDailyMissions(progress.dailyMissions)}
+              isPrimaryTier={
+                progress.selectedTrack === 'primary' ||
+                progress.schoolTier === 'primary' ||
+                isPrimarySchoolName(progress.crewName)
+              }
+              crewName={progress.crewName}
+              onLaunchCategoryRun={handleLaunchCategoryRun}
+              onClaimMission={handleClaimDailyMission}
+              onClaimDailySweep={handleClaimDailySweep}
+              onDateRollover={handleDailyDateRollover}
+            />
+
             {/* 5-CHARACTER DISTRICT SQUAD (GRADE 7 PRIMARY TO ADULT) */}
             <section aria-labelledby="tracks-heading" className="space-y-3">
               <div className="flex flex-wrap items-end justify-between gap-3">
@@ -1575,9 +1714,11 @@ export default function App() {
             }
             onSideHustleDisaster={handleHighwaySideHustleDisaster}
             onQuizWrongAnswer={(autopsy) => handleHighwayWantedIncrement(autopsy)}
+            onQuestionAnswered={handleRecordQuestionProgress}
+            focusedMissionLabel={focusedMission?.label ?? null}
             onStageComplete={handleHighwayStageComplete}
-            onNextStage={() => launchHighwayStage(Math.min(8, selectedStage.stageNumber + 1))}
-            onRetryStage={() => launchHighwayStage(selectedStage.stageNumber)}
+            onNextStage={() => launchHighwayStage(Math.min(8, selectedStage.stageNumber + 1), focusedMission)}
+            onRetryStage={() => launchHighwayStage(selectedStage.stageNumber, focusedMission)}
             onExitToGarage={() => setScreen('LOBBY')}
             onOpenGarageModal={() => setGarageOpen(true)}
           />
@@ -1591,6 +1732,7 @@ export default function App() {
             timedMode={timedMode}
             primaryGender={progress.primaryGender}
             selectedVehicle={progress.selectedVehicle}
+            focusedMissionLabel={focusedMission?.label ?? null}
             soloQuestions={soloQuestions}
             duelQuestionsP1={duelQuestionsP1}
             duelQuestionsP2={duelQuestionsP2}
@@ -1601,6 +1743,7 @@ export default function App() {
             onWantedChange={(newStars) =>
               setProgress((prev) => ({ ...prev, wantedStars: newStars }))
             }
+            onQuestionAnswered={handleRecordQuestionProgress}
             onSoloComplete={handleSoloComplete}
             onDuelComplete={handleDuelComplete}
             onExitArena={() => {

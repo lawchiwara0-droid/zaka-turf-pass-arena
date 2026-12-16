@@ -155,48 +155,7 @@ export function getCachedOtaQuestions(): Question[] {
   return [...cached.primary, ...cached.secondary];
 }
 
-async function fetchPackWithTimeout(url: string, timeoutMs = 4500): Promise<OtaQuestionPack | null> {
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, {
-      cache: 'no-store',
-      signal: controller.signal,
-    });
-    if (!res.ok) return null;
-    const json: unknown = await res.json();
-    return parseOtaPack(json);
-  } catch {
-    return null;
-  } finally {
-    window.clearTimeout(timer);
-  }
-}
-
 export async function checkForOtaUpdate(currentVersion: string): Promise<OtaCheckResult> {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    return { status: 'offline' };
-  }
-
-  // 1) Try remote GitHub Raw feed first (for live OTA pushes to installed Android APKs / Windows EXEs)
-  const remotePack = await fetchPackWithTimeout(OTA_REMOTE_URL, 4000);
-  if (remotePack) {
-    if (compareSemver(remotePack.version, currentVersion) > 0) {
-      return { status: 'update_available', pack: remotePack, source: 'remote' };
-    }
-    return { status: 'up_to_date', version: currentVersion };
-  }
-
-  // 2) Fallback to bundled/hosted /questions.json (skip over file:// to avoid CORS errors)
-  if (typeof window !== 'undefined' && window.location.protocol !== 'file:') {
-    const localPack = await fetchPackWithTimeout(OTA_LOCAL_FALLBACK_URL, 3000);
-    if (localPack) {
-      if (compareSemver(localPack.version, currentVersion) > 0) {
-        return { status: 'update_available', pack: localPack, source: 'local' };
-      }
-      return { status: 'up_to_date', version: currentVersion };
-    }
-  }
-
-  return { status: 'offline' };
+  // Strictly offline: zero external API or remote GitHub network calls.
+  return { status: 'up_to_date', version: currentVersion };
 }

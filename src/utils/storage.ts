@@ -1,7 +1,20 @@
 import { BUILTIN_QUESTIONS } from '../data/questions';
+import {
+  classifyQuestionCategory,
+  getLocalDateKey,
+  getPreviousDateKey,
+} from '../data/dailyMissions';
 import { isPrimarySchoolName } from '../data/schools';
 import { getRankTitle } from '../data/territories';
-import { PlayerProgress, Question, SchoolTier, TrackId, VehicleId } from '../types/game';
+import {
+  DailyMissionsState,
+  PlayerProgress,
+  Question,
+  SchoolTier,
+  TrackId,
+  VehicleId,
+  ZimsecCategoryId,
+} from '../types/game';
 
 const PROGRESS_KEY = 'zaka_turf_progress_v1';
 const CUSTOM_QUESTIONS_KEY = 'zaka_turf_custom_questions_v1';
@@ -47,12 +60,56 @@ export const DEFAULT_PROGRESS: PlayerProgress = {
     tvTimerSecondsLeft: 0,
     logs: [],
   },
+  dailyMissions: {
+    dateKey: getLocalDateKey(),
+    progressByCategory: {},
+    claimedMissionIds: [],
+    sweepBonusClaimed: false,
+    streakDays: 0,
+    lastCompletedDateKey: null,
+  },
   missionsCompleted: 0,
   totalCorrect: 0,
   totalAnswered: 0,
   bestStreak: 0,
   muted: false,
 };
+
+export function ensureCurrentDailyMissions(
+  raw: Partial<DailyMissionsState> | undefined,
+  todayKey: string = getLocalDateKey()
+): DailyMissionsState {
+  const prevDate = raw?.dateKey;
+  const lastCompleted =
+    typeof raw?.lastCompletedDateKey === 'string' ? raw.lastCompletedDateKey : null;
+  const yesterdayKey = getPreviousDateKey(todayKey);
+  const baseStreak = typeof raw?.streakDays === 'number' && raw.streakDays >= 0 ? raw.streakDays : 0;
+  const preservedStreak =
+    lastCompleted === todayKey || lastCompleted === yesterdayKey ? baseStreak : 0;
+
+  if (prevDate === todayKey) {
+    return {
+      dateKey: todayKey,
+      progressByCategory:
+        raw?.progressByCategory && typeof raw.progressByCategory === 'object'
+          ? { ...raw.progressByCategory }
+          : {},
+      claimedMissionIds: Array.isArray(raw?.claimedMissionIds) ? [...raw.claimedMissionIds] : [],
+      sweepBonusClaimed: Boolean(raw?.sweepBonusClaimed),
+      streakDays: preservedStreak,
+      lastCompletedDateKey: lastCompleted,
+    };
+  }
+
+  return {
+    dateKey: todayKey,
+    progressByCategory: {},
+    claimedMissionIds: [],
+    sweepBonusClaimed: false,
+    streakDays: preservedStreak,
+    lastCompletedDateKey: lastCompleted,
+  };
+}
 
 export function loadProgress(): PlayerProgress {
   try {
@@ -113,6 +170,7 @@ export function loadProgress(): PlayerProgress {
             : 0,
         logs: Array.isArray(parsed.parentVault?.logs) ? parsed.parentVault.logs : [],
       },
+      dailyMissions: ensureCurrentDailyMissions(parsed.dailyMissions),
     };
   } catch {
     return DEFAULT_PROGRESS;
@@ -192,12 +250,140 @@ function deduplicateById(questions: Question[]): Question[] {
   return out;
 }
 
+const DECK_STORAGE_KEY = 'zaka_question_deck_v1';
+const memoryDecks: Record<string, string[]> = {};
+
+function loadDeckMap(): Record<string, string[]> {
+  try {
+    const raw = localStorage.getItem(DECK_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as unknown;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const clean: Record<string, string[]> = {};
+        for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+          if (Array.isArray(v)) {
+            clean[k] = v.filter((id): id is string => typeof id === 'string');
+          }
+        }
+        return clean;
+      }
+    }
+  } catch {
+    // Ignore localStorage restrictions under file://
+  }
+  return { ...memoryDecks };
+}
+
+function saveDeckMap(decks: Record<string, string[]>): void {
+  Object.assign(memoryDecks, decks);
+  try {
+    localStorage.setItem(DECK_STORAGE_KEY, JSON.stringify(decks));
+  } catch {
+    // Ignore storage quota / file:// errors
+  }
+}
+
+export function resetQuestionDecks(): void {
+  Object.keys(memoryDecks).forEach((k) => delete memoryDecks[k]);
+  try {
+    localStorage.removeItem(DECK_STORAGE_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
+function drawFromNonRepeatingDeck(
+  deckKey: string,
+  pool: Question[],
+  count: number,
+  preferredCat?: ZimsecCategoryId
+): Question[] {
+  if (pool.length === 0 || count <= 0) return [];
+
+  const byId = new Map<string, Question>();
+  for (const q of pool) byId.set(q.id, q);
+  const validIds = pool.map((q) => q.id);
+  const validSet = new Set(validIds);
+
+  const decks = loadDeckMap();
+  let remaining = (decks[deckKey] ?? []).filter((id) => validSet.has(id));
+  if (remaining.length === 0) {
+    remaining = shuffle(validIds);
+  }
+
+  const pickedIds: string[] = [];
+  const pickedSet = new Set<string>();
+
+  const popMatching = (predicate: (q: Question) => boolean, needed: number) => {
+    for (let i = 0; i < remaining.length && pickedIds.length < needed; ) {
+      const id = remaining[i];
+      const q = byId.get(id);
+      if (!q || pickedSet.has(id)) {
+        remaining.splice(i, 1);
+        continue;
+      }
+      if (predicate(q)) {
+        remaining.splice(i, 1);
+        pickedIds.push(id);
+        pickedSet.add(id);
+      } else {
+        i++;
+      }
+    }
+  };
+
+  const isPreferred = (q: Question) =>
+    Boolean(preferredCat && classifyQuestionCategory(q) === preferredCat);
+
+  // 1) If a Daily District Hustle category is targeted, draw unshown cards matching it first
+  if (preferredCat) {
+    popMatching(isPreferred, count);
+    if (pickedIds.length < count) {
+      // Replenish from a fresh cycle if the current remaining deck exhausted that category
+      const freshCycle = shuffle(validIds).filter((id) => !pickedSet.has(id));
+      remaining = [...remaining, ...freshCycle];
+      popMatching(isPreferred, count);
+    }
+  }
+
+  // 2) Draw remaining cards sequentially from the non-repeating shuffled deck
+  while (pickedIds.length < count) {
+    if (remaining.length === 0) {
+      const fresh = shuffle(validIds).filter((id) => !pickedSet.has(id));
+      if (fresh.length === 0) {
+        // Pool smaller than requested count; allow wrap-around only as a last resort
+        remaining = shuffle(validIds);
+        const fallbackId = remaining.shift();
+        if (!fallbackId) break;
+        pickedIds.push(fallbackId);
+        continue;
+      }
+      remaining = fresh;
+    }
+
+    const nextId = remaining.shift()!;
+    if (!byId.has(nextId) || pickedSet.has(nextId)) continue;
+    pickedIds.push(nextId);
+    pickedSet.add(nextId);
+  }
+
+  decks[deckKey] = remaining;
+  saveDeckMap(decks);
+
+  return pickedIds.map((id) => byId.get(id)!).filter(Boolean);
+}
+
 export function sampleQuestionsForTrack(
   track: TrackId,
   count: number,
   customQuestions: Question[],
-  territoryId?: string,
-  options?: { schoolTier?: SchoolTier; crewName?: string; otaQuestions?: Question[] }
+  _territoryId?: string,
+  options?: {
+    schoolTier?: SchoolTier;
+    crewName?: string;
+    otaQuestions?: Question[];
+    preferredCategory?: ZimsecCategoryId;
+  }
 ): Question[] {
   const strictPrimary =
     track === 'primary' ||
@@ -205,6 +391,7 @@ export function sampleQuestionsForTrack(
     (options?.crewName ? isPrimarySchoolName(options.crewName) : false);
 
   const otaQuestions = options?.otaQuestions ?? [];
+  const preferredCat = options?.preferredCategory;
   const mergedPool = deduplicateById([...customQuestions, ...otaQuestions, ...BUILTIN_QUESTIONS]).map(
     (q) => ({
       ...q,
@@ -216,45 +403,14 @@ export function sampleQuestionsForTrack(
 
   if (strictPrimary) {
     const primaryOnly = mergedPool.filter((q) => q.level === 'primary');
-    const primaryCustom = shuffle(primaryOnly.filter((q) => q.isCustom));
-    const landmarkPrimary = territoryId
-      ? shuffle(primaryOnly.filter((q) => !q.isCustom && q.territoryId === territoryId))
-      : [];
-    const otherPrimary = shuffle(
-      primaryOnly.filter((q) => !q.isCustom && (!territoryId || q.territoryId !== territoryId))
-    );
-    const primaryPool = [...primaryCustom, ...landmarkPrimary, ...otherPrimary];
-    if (primaryPool.length >= count || primaryPool.length === 0) {
-      return primaryPool.slice(0, count);
+    if (primaryOnly.length > 0) {
+      return drawFromNonRepeatingDeck('primary', primaryOnly, count, preferredCat);
     }
-    // Never fall back to secondary/adult questions for a Primary player or Primary School
-    const padded: Question[] = [...primaryPool];
-    while (padded.length < count) {
-      padded.push(...shuffle(primaryPool));
-    }
-    return padded.slice(0, count);
   }
 
   const nonPrimaryPool = mergedPool.filter((q) => q.level !== 'primary');
-  const matchesTrack = (q: Question) => q.track === track || q.role === track;
-
-  const trackCustom = shuffle(nonPrimaryPool.filter((q) => q.isCustom && matchesTrack(q)));
-  const landmarkBuiltin = territoryId
-    ? shuffle(
-        nonPrimaryPool.filter((q) => !q.isCustom && matchesTrack(q) && q.territoryId === territoryId)
-      )
-    : [];
-  const otherTrackBuiltin = shuffle(
-    nonPrimaryPool.filter(
-      (q) => !q.isCustom && matchesTrack(q) && (!territoryId || q.territoryId !== territoryId)
-    )
-  );
-  const combined = [...trackCustom, ...landmarkBuiltin, ...otherTrackBuiltin];
-  if (combined.length >= count) {
-    return combined.slice(0, count);
-  }
-  const fallback = shuffle(nonPrimaryPool.filter((q) => q.track !== track));
-  return [...combined, ...fallback].slice(0, count);
+  const poolToDraw = nonPrimaryPool.length > 0 ? nonPrimaryPool : mergedPool;
+  return drawFromNonRepeatingDeck('general', poolToDraw, count, preferredCat);
 }
 
 export function buildWhatsAppVictoryFlex(params: {

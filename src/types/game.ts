@@ -70,6 +70,23 @@ export interface Question {
 
 export type VehicleId = 'pickup' | 'sedan' | 'kombi' | 'suv' | 'lorry';
 
+export type ZimsecCategoryId =
+  | 'mathematics'
+  | 'english'
+  | 'science'
+  | 'chishona'
+  | 'heritage'
+  | 'agribusiness';
+
+export interface DailyMissionsState {
+  dateKey: string; // YYYY-MM-DD local date
+  progressByCategory: Partial<Record<ZimsecCategoryId, number>>;
+  claimedMissionIds: string[];
+  sweepBonusClaimed: boolean;
+  streakDays: number;
+  lastCompletedDateKey: string | null;
+}
+
 export interface RigUpgrades {
   engineLevel: number; // 1..3
   suspensionLevel: number; // 1..3
@@ -112,6 +129,7 @@ export interface PlayerProgress {
   unlockedVehicles: VehicleId[];
   rigUpgrades: RigUpgrades;
   parentVault: ParentVaultState;
+  dailyMissions: DailyMissionsState;
   missionsCompleted: number;
   totalCorrect: number;
   totalAnswered: number;

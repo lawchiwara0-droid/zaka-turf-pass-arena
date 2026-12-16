@@ -10,6 +10,7 @@ import {
   Smartphone,
   XCircle,
 } from 'lucide-react';
+import { classifyQuestionCategory, ZIMSEC_CATEGORIES } from '../data/dailyMissions';
 import { getVehicleSpec } from '../data/fleet';
 import { CHARACTER_TRACKS, getTrackAvatar } from '../data/territories';
 import {
@@ -54,10 +55,12 @@ interface ArenaPlayViewProps {
   initialWantedStars: number;
   primaryGender?: AvatarGender;
   selectedVehicle?: VehicleId;
+  focusedMissionLabel?: string | null;
   missionMeta?: ActiveMissionMeta;
   initialDuelP1?: DuelPlayerState;
   initialDuelP2?: DuelPlayerState;
   onWantedChange: (newStars: number) => void;
+  onQuestionAnswered?: (question: Question, isCorrect: boolean) => void;
   onSoloComplete: (summary: SoloRunSummary) => void;
   onDuelComplete: (summary: DuelRunSummary) => void;
   onExitArena: () => void;
@@ -75,10 +78,12 @@ export const ArenaPlayView: React.FC<ArenaPlayViewProps> = ({
   initialWantedStars,
   primaryGender = 'female',
   selectedVehicle = 'pickup',
+  focusedMissionLabel,
   missionMeta,
   initialDuelP1,
   initialDuelP2,
   onWantedChange,
+  onQuestionAnswered,
   onSoloComplete,
   onDuelComplete,
   onExitArena,
@@ -201,6 +206,7 @@ export const ArenaPlayView: React.FC<ArenaPlayViewProps> = ({
     setSelectedOption(idx);
 
     const isRight = idx === activeQuestion.correctIndex;
+    onQuestionAnswered?.(activeQuestion, isRight);
     if (isRight) {
       const nextStreak = activeStreak + 1;
       const feverActiveNow = nextStreak >= 3;
@@ -496,6 +502,18 @@ export const ArenaPlayView: React.FC<ArenaPlayViewProps> = ({
             </span>
             <span aria-hidden="true">·</span>
             <span>{activeQuestion.subject}</span>
+            <span aria-hidden="true">·</span>
+            <span className="text-sky-300">
+              {ZIMSEC_CATEGORIES[classifyQuestionCategory(activeQuestion)].label}
+            </span>
+            {focusedMissionLabel && !isDuel && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-semibold text-emerald-300">
+                  Daily: {focusedMissionLabel}
+                </span>
+              </>
+            )}
             {activeQuestion.isCustom && (
               <>
                 <span aria-hidden="true">·</span>
@@ -591,7 +609,26 @@ export const ArenaPlayView: React.FC<ArenaPlayViewProps> = ({
           );
         })()}
 
-        <h3 className="mt-3 text-lg font-semibold leading-snug text-[#F4F1EA] sm:text-xl">
+        {(() => {
+          const catMeta = ZIMSEC_CATEGORIES[classifyQuestionCategory(activeQuestion)];
+          return (
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <span
+                style={{
+                  borderColor: `${catMeta.accentHex}66`,
+                  backgroundColor: `${catMeta.accentHex}1F`,
+                  color: catMeta.accentHex,
+                }}
+                className="inline-flex items-center rounded-md border px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide"
+              >
+                {catMeta.label}
+              </span>
+              <span className="text-xs text-slate-400">{activeQuestion.subject}</span>
+            </div>
+          );
+        })()}
+
+        <h3 className="mt-2.5 text-lg font-semibold leading-snug text-[#F4F1EA] sm:text-xl">
           {activeQuestion.question}
         </h3>
 
