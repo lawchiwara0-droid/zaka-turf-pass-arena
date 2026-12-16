@@ -262,12 +262,25 @@ class ArcadeSoundEngine {
 
     // Low-RPM diesel/petrol rumble strictly < 220 Hz with warm low-pass filter
     if (this.engineOscMain && this.engineOscSub && this.engineFilter && this.engineGain) {
-      const baseHz = Math.min(92, nitroOn ? 82 : braking ? 34 : 36 + speedNorm * 34);
-      const cutoffHz = Math.min(205, nitroOn ? 200 : 115 + speedNorm * 58);
-      this.engineOscMain.frequency.setTargetAtTime(baseHz, now, 0.09);
-      this.engineOscSub.frequency.setTargetAtTime(baseHz * 0.5, now, 0.09);
-      this.engineFilter.frequency.setTargetAtTime(cutoffHz, now, 0.1);
-      const targetGain = speedKmh < 2 ? 0.028 : nitroOn ? 0.068 : 0.048 + speedNorm * 0.012;
+      const baseHz = Math.min(
+        92,
+        nitroOn ? 82 : braking ? 28 + speedNorm * 14 : 36 + speedNorm * 34
+      );
+      const cutoffHz = Math.min(
+        205,
+        nitroOn ? 200 : braking ? 98 + speedNorm * 28 : 115 + speedNorm * 58
+      );
+      this.engineOscMain.frequency.setTargetAtTime(baseHz, now, 0.08);
+      this.engineOscSub.frequency.setTargetAtTime(baseHz * 0.5, now, 0.08);
+      this.engineFilter.frequency.setTargetAtTime(cutoffHz, now, 0.09);
+      const targetGain =
+        speedKmh < 2
+          ? 0.028
+          : nitroOn
+          ? 0.068
+          : braking
+          ? 0.056 + speedNorm * 0.01
+          : 0.048 + speedNorm * 0.012;
       this.engineGain.gain.setTargetAtTime(targetGain, now, 0.09);
     }
 
@@ -709,6 +722,12 @@ class ArcadeSoundEngine {
     // Warm turbo boost surge + low-mid air whoosh (zero high-pitched whistle)
     this.playTone(115, 0.32, 'sawtooth', 0.085, 0, 290, 620);
     this.playFilteredNoiseHit(520, 0.7, 0.34, 0.095, 'lowpass');
+  }
+
+  public playBrakeDecel() {
+    // Subtle low-frequency engine-braking downshift rumble strictly < 185 Hz
+    this.playTone(74, 0.28, 'triangle', 0.068, 0, 34, 165);
+    this.playFilteredNoiseHit(155, 0.85, 0.22, 0.042, 'lowpass');
   }
 
   public playHazardHit() {

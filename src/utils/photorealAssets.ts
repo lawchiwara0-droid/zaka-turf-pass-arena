@@ -256,29 +256,108 @@ function extractAndKeyQuadrant(
   };
 }
 
+function buildFallbackVehicleSprite(angle: PickupAngle): CroppedPickupSprite {
+  const w = 320;
+  const h = 210;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  const palette: Record<PickupAngle, { body: string; trim: string; cab: string }> = {
+    rear: { body: '#e2e8f0', trim: '#1e293b', cab: '#cbd5e1' },
+    side: { body: '#e2e8f0', trim: '#1e293b', cab: '#cbd5e1' },
+    front34: { body: '#e2e8f0', trim: '#1e293b', cab: '#cbd5e1' },
+    rear34: { body: '#e2e8f0', trim: '#1e293b', cab: '#cbd5e1' },
+    sedan: { body: '#cbd5e1', trim: '#334155', cab: '#94a3b8' },
+    kombi: { body: '#f8fafc', trim: '#f59e0b', cab: '#e2e8f0' },
+    suv: { body: '#334155', trim: '#0f172a', cab: '#475569' },
+    lorry: { body: '#78716c', trim: '#451a03', cab: '#d6d3d1' },
+  };
+  const pal = palette[angle];
+
+  // Tires
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(46, 152, 42, 42);
+  ctx.fillRect(232, 152, 42, 42);
+  // Chassis body
+  ctx.fillStyle = pal.body;
+  ctx.fillRect(42, 74, 236, 86);
+  // Cabin / glass
+  ctx.fillStyle = pal.cab;
+  ctx.fillRect(68, 30, 184, 52);
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(80, 40, 160, 34);
+  // Tail-lights & bumper
+  ctx.fillStyle = '#ef4444';
+  ctx.fillRect(48, 86, 20, 32);
+  ctx.fillRect(252, 86, 20, 32);
+  ctx.fillStyle = pal.trim;
+  ctx.fillRect(38, 144, 244, 18);
+
+  return {
+    angle,
+    dataUrl: canvas.toDataURL('image/png'),
+    canvas,
+    width: w,
+    height: h,
+  };
+}
+
+function buildFallbackHorizonCanvas(): HTMLCanvasElement {
+  const outW = 1280;
+  const outH = 400;
+  const canvas = document.createElement('canvas');
+  canvas.width = outW;
+  canvas.height = outH;
+  const ctx = canvas.getContext('2d')!;
+  const sky = ctx.createLinearGradient(0, 0, 0, outH);
+  sky.addColorStop(0, '#4f6d8a');
+  sky.addColorStop(0.55, '#c7956d');
+  sky.addColorStop(1, 'rgba(199, 149, 109, 0)');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, outW, outH);
+  return canvas;
+}
+
 export function loadPhotorealPickupSprites(): Promise<PhotorealAssetBundle> {
   if (cachedBundlePromise) return cachedBundlePromise;
 
   cachedBundlePromise = (async () => {
-    const sheetImg = await loadImage(zakaPickupSheetSrc);
-    const w = sheetImg.naturalWidth || 1344;
-    const h = sheetImg.naturalHeight || 756;
-    const halfW = Math.floor(w / 2);
-    const halfH = Math.floor(h / 2);
+    try {
+      const sheetImg = await loadImage(zakaPickupSheetSrc);
+      const w = sheetImg.naturalWidth || 1344;
+      const h = sheetImg.naturalHeight || 756;
+      const halfW = Math.floor(w / 2);
+      const halfH = Math.floor(h / 2);
 
-    const rear = extractAndKeyQuadrant(sheetImg, 'rear', 0, 0, halfW, halfH);
-    const side = extractAndKeyQuadrant(sheetImg, 'side', halfW, 0, w - halfW, halfH);
-    const front34 = extractAndKeyQuadrant(sheetImg, 'front34', 0, halfH, halfW, h - halfH);
-    const rear34 = extractAndKeyQuadrant(sheetImg, 'rear34', halfW, halfH, w - halfW, h - halfH);
+      const rear = extractAndKeyQuadrant(sheetImg, 'rear', 0, 0, halfW, halfH);
+      const side = extractAndKeyQuadrant(sheetImg, 'side', halfW, 0, w - halfW, halfH);
+      const front34 = extractAndKeyQuadrant(sheetImg, 'front34', 0, halfH, halfW, h - halfH);
+      const rear34 = extractAndKeyQuadrant(sheetImg, 'rear34', halfW, halfH, w - halfW, h - halfH);
 
-    return {
-      backdropSrc: zakaHighwayBackdropSrc,
-      sheetSrc: zakaPickupSheetSrc,
-      rear,
-      side,
-      front34,
-      rear34,
-    };
+      return {
+        backdropSrc: zakaHighwayBackdropSrc,
+        sheetSrc: zakaPickupSheetSrc,
+        rear,
+        side,
+        front34,
+        rear34,
+      };
+    } catch {
+      const rear = buildFallbackVehicleSprite('rear');
+      const side = buildFallbackVehicleSprite('side');
+      const front34 = buildFallbackVehicleSprite('front34');
+      const rear34 = buildFallbackVehicleSprite('rear34');
+      return {
+        backdropSrc: zakaHighwayBackdropSrc,
+        sheetSrc: zakaPickupSheetSrc,
+        rear,
+        side,
+        front34,
+        rear34,
+      };
+    }
   })();
 
   return cachedBundlePromise;
@@ -288,27 +367,35 @@ export function loadPhotorealFleetSprites(): Promise<PhotorealFleetBundle> {
   if (cachedFleetPromise) return cachedFleetPromise;
 
   cachedFleetPromise = (async () => {
-    const [pickupBundle, fleetImg] = await Promise.all([
-      loadPhotorealPickupSprites(),
-      loadImage(zakaFleetSheetSrc),
-    ]);
-    const w = fleetImg.naturalWidth || 1344;
-    const h = fleetImg.naturalHeight || 756;
-    const halfW = Math.floor(w / 2);
-    const halfH = Math.floor(h / 2);
+    const pickupBundle = await loadPhotorealPickupSprites();
+    try {
+      const fleetImg = await loadImage(zakaFleetSheetSrc);
+      const w = fleetImg.naturalWidth || 1344;
+      const h = fleetImg.naturalHeight || 756;
+      const halfW = Math.floor(w / 2);
+      const halfH = Math.floor(h / 2);
 
-    const sedan = extractAndKeyQuadrant(fleetImg, 'sedan', 0, 0, halfW, halfH);
-    const kombi = extractAndKeyQuadrant(fleetImg, 'kombi', halfW, 0, w - halfW, halfH);
-    const suv = extractAndKeyQuadrant(fleetImg, 'suv', 0, halfH, halfW, h - halfH);
-    const lorry = extractAndKeyQuadrant(fleetImg, 'lorry', halfW, halfH, w - halfW, h - halfH);
+      const sedan = extractAndKeyQuadrant(fleetImg, 'sedan', 0, 0, halfW, halfH);
+      const kombi = extractAndKeyQuadrant(fleetImg, 'kombi', halfW, 0, w - halfW, halfH);
+      const suv = extractAndKeyQuadrant(fleetImg, 'suv', 0, halfH, halfW, h - halfH);
+      const lorry = extractAndKeyQuadrant(fleetImg, 'lorry', halfW, halfH, w - halfW, h - halfH);
 
-    return {
-      pickup: pickupBundle.rear,
-      sedan,
-      kombi,
-      suv,
-      lorry,
-    };
+      return {
+        pickup: pickupBundle.rear,
+        sedan,
+        kombi,
+        suv,
+        lorry,
+      };
+    } catch {
+      return {
+        pickup: pickupBundle.rear,
+        sedan: buildFallbackVehicleSprite('sedan'),
+        kombi: buildFallbackVehicleSprite('kombi'),
+        suv: buildFallbackVehicleSprite('suv'),
+        lorry: buildFallbackVehicleSprite('lorry'),
+      };
+    }
   })();
 
   return cachedFleetPromise;
@@ -325,32 +412,36 @@ export function loadPhotorealHorizonCanvas(): Promise<HTMLCanvasElement> {
   if (cachedHorizonPromise) return cachedHorizonPromise;
 
   cachedHorizonPromise = (async () => {
-    const img = await loadImage(zakaHighwayBackdropSrc);
-    const srcW = img.naturalWidth || 1344;
-    const srcH = img.naturalHeight || 756;
-    // Keep top ~56% (golden-hour sky, granite kopjes, homesteads, shops, msasas, distant traffic)
-    const cropH = Math.round(srcH * 0.56);
-    const outW = 1280;
-    const outH = Math.round((cropH / srcW) * outW);
+    try {
+      const img = await loadImage(zakaHighwayBackdropSrc);
+      const srcW = img.naturalWidth || 1344;
+      const srcH = img.naturalHeight || 756;
+      // Keep top ~56% (golden-hour sky, granite kopjes, homesteads, shops, msasas, distant traffic)
+      const cropH = Math.round(srcH * 0.56);
+      const outW = 1280;
+      const outH = Math.round((cropH / srcW) * outW);
 
-    const canvas = document.createElement('canvas');
-    canvas.width = outW;
-    canvas.height = outH;
-    const ctx = canvas.getContext('2d')!;
-    ctx.drawImage(img, 0, 0, srcW, cropH, 0, 0, outW, outH);
+      const canvas = document.createElement('canvas');
+      canvas.width = outW;
+      canvas.height = outH;
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(img, 0, 0, srcW, cropH, 0, 0, outW, outH);
 
-    // Smoothly feather the bottom 16% into transparent so the scrolling 3D road & shoulders merge cleanly
-    ctx.globalCompositeOperation = 'destination-out';
-    const fadeStartY = Math.round(outH * 0.82);
-    const grad = ctx.createLinearGradient(0, fadeStartY, 0, outH);
-    grad.addColorStop(0, 'rgba(0,0,0,0)');
-    grad.addColorStop(0.65, 'rgba(0,0,0,0.62)');
-    grad.addColorStop(1, 'rgba(0,0,0,1)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, fadeStartY, outW, outH - fadeStartY);
-    ctx.globalCompositeOperation = 'source-over';
+      // Smoothly feather the bottom 16% into transparent so the scrolling 3D road & shoulders merge cleanly
+      ctx.globalCompositeOperation = 'destination-out';
+      const fadeStartY = Math.round(outH * 0.82);
+      const grad = ctx.createLinearGradient(0, fadeStartY, 0, outH);
+      grad.addColorStop(0, 'rgba(0,0,0,0)');
+      grad.addColorStop(0.65, 'rgba(0,0,0,0.62)');
+      grad.addColorStop(1, 'rgba(0,0,0,1)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, fadeStartY, outW, outH - fadeStartY);
+      ctx.globalCompositeOperation = 'source-over';
 
-    return canvas;
+      return canvas;
+    } catch {
+      return buildFallbackHorizonCanvas();
+    }
   })();
 
   return cachedHorizonPromise;

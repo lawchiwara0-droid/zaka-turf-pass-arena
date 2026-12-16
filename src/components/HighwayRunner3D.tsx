@@ -171,9 +171,10 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
   const [webglError, setWebglError] = useState<string | null>(null);
   const [phase, setPhase] = useState<RunPhase>('DRIVING');
   const [distanceLeft, setDistanceLeft] = useState<number>(stage.distanceMeters);
-  const [speedKmh, setSpeedKmh] = useState<number>(Math.round(stage.baseSpeed * 3.1));
+  const [speedKmh, setSpeedKmh] = useState<number>(Math.round(stage.baseSpeed * 2.8));
   const [nitroCharge, setNitroCharge] = useState<number>(100);
   const [nitroActive, setNitroActive] = useState<boolean>(false);
+  const [isBraking, setIsBraking] = useState<boolean>(false);
   const [isRaining, setIsRaining] = useState<boolean>(defaultRainStage);
   const [zakaStation, setZakaStation] = useState<ZakaFmStation>(() =>
     soundEngine.getZakaFMStation()
@@ -254,6 +255,8 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
     wheelAngle: 0,
     nitroCharge: 100,
     nitroTimer: 0,
+    isBraking: false,
+    lastOpenLane: 1 as 0 | 1 | 2,
     slowTimer: 0,
     invulnTimer: 0,
     shakeTimer: 0,
@@ -308,11 +311,37 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
     if (sim.phase !== 'DRIVING') return;
     if (sim.nitroTimer > 0 || sim.nitroCharge < 28) return;
     const vSpec = getVehicleSpec(propsRef.current.selectedVehicle);
+    sim.isBraking = false;
+    setIsBraking(false);
     sim.nitroTimer = 1.9;
     sim.nitroCharge = Math.max(0, sim.nitroCharge - 45 * vSpec.nitroDrainMult);
     setNitroCharge(Math.round(sim.nitroCharge));
     setNitroActive(true);
     soundEngine.playNitroBoost();
+  };
+
+  const startBraking = () => {
+    soundEngine.unlock();
+    const sim = simRef.current;
+    if (sim.phase !== 'DRIVING') return;
+    if (!sim.isBraking) {
+      sim.isBraking = true;
+      setIsBraking(true);
+      if (sim.nitroTimer > 0) {
+        sim.nitroTimer = 0;
+        setNitroActive(false);
+      }
+      if (sim.speed > 14.5) {
+        soundEngine.playBrakeDecel();
+      }
+    }
+  };
+
+  const stopBraking = () => {
+    if (simRef.current.isBraking) {
+      simRef.current.isBraking = false;
+      setIsBraking(false);
+    }
   };
 
   const handleToggleWeather = () => {
@@ -395,6 +424,9 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
         } else if (k === 'w' || k === 'arrowup' || k === ' ') {
           e.preventDefault();
           triggerNitro();
+        } else if (k === 's' || k === 'arrowdown') {
+          e.preventDefault();
+          startBraking();
         }
       } else if (phaseRef.current === 'TOLLGATE_QUIZ') {
         if (selectedOpt === null && (k === '1' || k === '2' || k === '3' || k === '4')) {
@@ -414,8 +446,25 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
       }
     };
 
+    const handleKeyUp = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if (k === 's' || k === 'arrowdown') {
+        stopBraking();
+      }
+    };
+
+    const handleWindowBlur = () => {
+      stopBraking();
+    };
+
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', handleWindowBlur);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', handleWindowBlur);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qIndex, selectedOpt, lastQuizResult, breachQuestions, activeHustle, hustlePickedIdx]);
 
@@ -630,6 +679,7 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
     }
 
     // Traffic Vehicle Pool (Sedan, Zaka Kombi, Rural Cargo Lorry cruising on the highway ahead)
+    // Speeds allow braking to 35 km/h (12.5 m/s) to yield cleanly while sedans/kombis pull ahead
     const trafficPool: {
       kind: 'sedan' | 'kombi' | 'lorry';
       rig: PhotorealTrafficRig | null;
@@ -637,11 +687,46 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
       lane: 0 | 1 | 2;
       z: number;
       cruiseSpeed: number;
+      currentSpeed: number;
     }[] = [
-      { kind: 'sedan', rig: null, active: false, lane: 0, z: -150, cruiseSpeed: 13.5 },
-      { kind: 'kombi', rig: null, active: false, lane: 2, z: -150, cruiseSpeed: 11.5 },
-      { kind: 'lorry', rig: null, active: false, lane: 2, z: -150, cruiseSpeed: 9.2 },
+      { kind: 'sedan', rig: null, active: false, lane: 0, z: -150, cruiseSpeed: 16.0, currentSpeed: 16.0 },
+      { kind: 'kombi', rig: null, active: false, lane: 2, z: -150, cruiseSpeed: 14.2, currentSpeed: 14.2 },
+      { kind: 'lorry', rig: null, active: false, lane: 2, z: -150, cruiseSpeed: 11.2, currentSpeed: 11.2 },
     ];
+
+    const isHazardKind = (k: PoolKind) => k === 'barricade' || k === 'spikes';
+
+    // Check if a lane is occupied near a target Z (accounting for both static hazards and traffic)
+    const isLaneBlockedNearZ = (lane: 0 | 1 | 2, targetZ: number, backMargin: number, frontMargin: number) => {
+      const staticHit = pool.some(
+        (item) =>
+          item.active &&
+          item.lane === lane &&
+          item.z >= targetZ - backMargin &&
+          item.z <= targetZ + frontMargin
+      );
+      if (staticHit) return true;
+      const trafficHit = trafficPool.some(
+        (t) =>
+          t.active &&
+          t.lane === lane &&
+          t.z >= targetZ - backMargin &&
+          t.z <= targetZ + frontMargin
+      );
+      return trafficHit;
+    };
+
+    // Predict whether a static hazard placed at spawnZ in `lane` would catch up to slower traffic
+    // in the same lane and clip into it
+    const wouldConflictWithTrafficAhead = (lane: 0 | 1 | 2, spawnZ: number) => {
+      for (const t of trafficPool) {
+        if (!t.active) continue;
+        if (t.lane === lane && t.z >= spawnZ - 26 && t.z <= spawnZ + 80) {
+          return true;
+        }
+      }
+      return false;
+    };
 
     const spawnFromPool = (kind: PoolKind, lane: 0 | 1 | 2, z: number) => {
       const item = pool.find((o) => !o.active && o.kind === kind);
@@ -656,53 +741,109 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
     const spawnWave = (spawnZ: number) => {
       const sim = simRef.current;
       const stg = propsRef.current.stage;
-      const openLane = Math.floor(Math.random() * 3) as 0 | 1 | 2;
-      const hazardCount = Math.random() < (stg.stageNumber >= 3 ? 0.62 : 0.42) ? 2 : 1;
       const lanes: (0 | 1 | 2)[] = [0, 1, 2];
-      let placedHazards = 0;
+      const playerSpeed = Math.max(20, sim.speed);
 
-      // Occasionally replace one non-open lane hazard with a live Sedan, Kombi, or Cargo Lorry cruising ahead
-      let trafficLane: 0 | 1 | 2 | null = null;
-      if (sim.distanceDriven < stg.distanceMeters - 135 && Math.random() < 0.6) {
-        const inactiveTraffic = trafficPool.filter((t) => !t.active && t.rig !== null);
-        if (inactiveTraffic.length > 0) {
-          const picked = inactiveTraffic[Math.floor(Math.random() * inactiveTraffic.length)];
-          const candidateLanes = lanes.filter((ln) => ln !== openLane);
-          const laneChoice = candidateLanes[Math.floor(Math.random() * candidateLanes.length)];
-          const laneOccupied = trafficPool.some(
-            (t) => t.active && t.lane === laneChoice && Math.abs(t.z - spawnZ) < 28
-          );
-          if (!laneOccupied && picked.rig) {
-            picked.active = true;
-            picked.lane = laneChoice;
-            picked.z = spawnZ;
-            picked.rig.mesh.position.set(LANE_XS[laneChoice], 0, spawnZ);
-            picked.rig.mesh.visible = true;
-            trafficLane = laneChoice;
+      // Identify lanes that will intersect active slower traffic while this wave is on screen
+      const preBlockedLanes = new Set<0 | 1 | 2>();
+      for (const t of trafficPool) {
+        if (!t.active) continue;
+        if (t.z >= spawnZ - 28 && t.z <= spawnZ + 62) {
+          preBlockedLanes.add(t.lane);
+        } else if (t.z > spawnZ && t.currentSpeed > 0.5) {
+          const timeToMeet = (t.z - spawnZ) / t.currentSpeed;
+          const meetZ = spawnZ + playerSpeed * timeToMeet;
+          if (meetZ > -148 && meetZ < 12) {
+            preBlockedLanes.add(t.lane);
           }
         }
       }
 
-      for (const ln of lanes) {
-        if (ln === openLane || ln === trafficLane) continue;
-        if (placedHazards < hazardCount) {
-          const kind: PoolKind = Math.random() < 0.55 ? 'barricade' : 'spikes';
-          spawnFromPool(kind, ln, spawnZ);
-          placedHazards++;
+      // Pick a reachable open lane (at most 1 lane away from previous open lane) that stays clear
+      const reachableOpen = lanes.filter((ln) => Math.abs(ln - sim.lastOpenLane) <= 1);
+      const clearOpenCandidates = reachableOpen.filter(
+        (ln) => !preBlockedLanes.has(ln) && !isLaneBlockedNearZ(ln, spawnZ, 24, 34)
+      );
+      const openPool =
+        clearOpenCandidates.length > 0
+          ? clearOpenCandidates
+          : lanes.filter((ln) => !preBlockedLanes.has(ln) && !isLaneBlockedNearZ(ln, spawnZ, 24, 34));
+      const fallbackPool =
+        openPool.length > 0 ? openPool : lanes.filter((ln) => !isLaneBlockedNearZ(ln, spawnZ, 20, 24));
+      const openLane =
+        fallbackPool.length > 0
+          ? fallbackPool[Math.floor(Math.random() * fallbackPool.length)]
+          : reachableOpen[Math.floor(Math.random() * reachableOpen.length)];
+      sim.lastOpenLane = openLane;
+
+      const maxHazards = Math.random() < (stg.stageNumber >= 3 ? 0.52 : 0.36) ? 2 : 1;
+      let placedBlocking = preBlockedLanes.has(openLane) ? 1 : 0;
+      for (const b of preBlockedLanes) {
+        if (b !== openLane) placedBlocking++;
+      }
+
+      // Optionally spawn 1 moving Sedan, Kombi, or Cargo Lorry in a non-open lane
+      let trafficLane: 0 | 1 | 2 | null = null;
+      if (
+        sim.distanceDriven < stg.distanceMeters - 145 &&
+        placedBlocking < 2 &&
+        Math.random() < 0.56
+      ) {
+        const inactiveTraffic = trafficPool.filter((t) => !t.active && t.rig !== null);
+        if (inactiveTraffic.length > 0) {
+          const picked = inactiveTraffic[Math.floor(Math.random() * inactiveTraffic.length)];
+          const candidateLanes = lanes.filter(
+            (ln) =>
+              ln !== openLane &&
+              !preBlockedLanes.has(ln) &&
+              !isLaneBlockedNearZ(ln, spawnZ, 28, 36)
+          );
+          if (candidateLanes.length > 0 && picked.rig) {
+            const laneChoice = candidateLanes[Math.floor(Math.random() * candidateLanes.length)];
+            picked.active = true;
+            picked.lane = laneChoice;
+            picked.z = spawnZ;
+            picked.currentSpeed = picked.cruiseSpeed;
+            picked.rig.mesh.position.set(LANE_XS[laneChoice], 0, spawnZ);
+            picked.rig.mesh.visible = true;
+            trafficLane = laneChoice;
+            placedBlocking++;
+          }
         }
       }
 
-      // Occasionally spawn a glowing Purple Side Hustle Portal in the open lane
+      // Fill up to 2 total blocked lanes (ALWAYS leaving >= 1 unobstructed lane, including openLane)
+      for (const ln of lanes) {
+        if (ln === openLane || ln === trafficLane || preBlockedLanes.has(ln)) continue;
+        if (placedBlocking >= 2 || placedBlocking >= maxHazards) break;
+        if (isLaneBlockedNearZ(ln, spawnZ, 24, 30)) continue;
+        if (wouldConflictWithTrafficAhead(ln, spawnZ)) continue;
+
+        // Guarantee at least one completely clear lane across [spawnZ - 26, spawnZ + 26]
+        const otherClearLaneExists = lanes.some(
+          (other) =>
+            other !== ln &&
+            other !== trafficLane &&
+            !preBlockedLanes.has(other) &&
+            !isLaneBlockedNearZ(other, spawnZ, 26, 26)
+        );
+        if (!otherClearLaneExists) continue;
+
+        const kind: PoolKind = Math.random() < 0.55 ? 'barricade' : 'spikes';
+        spawnFromPool(kind, ln, spawnZ);
+        placedBlocking++;
+      }
+
+      // Spawn Side Hustle Portal or Cash/REP pickup strictly in the guaranteed clear openLane
       const canSpawnHustle =
         sim.distanceDriven >= sim.nextHustleDist &&
         sim.distanceDriven < stg.distanceMeters - 165;
-      if (canSpawnHustle && Math.random() < 0.42) {
-        spawnFromPool('hustle', openLane, spawnZ - 6);
+      if (canSpawnHustle && Math.random() < 0.42 && !isLaneBlockedNearZ(openLane, spawnZ - 8, 12, 12)) {
+        spawnFromPool('hustle', openLane, spawnZ - 8);
         sim.nextHustleDist = sim.distanceDriven + 250;
-      } else if (Math.random() < 0.72) {
-        // Place Cash Crate or REP Orb in the open lane (72% chance)
+      } else if (Math.random() < 0.72 && !isLaneBlockedNearZ(openLane, spawnZ - 8, 12, 12)) {
         const pickupKind: PoolKind = Math.random() < 0.64 ? 'cash' : 'rep';
-        spawnFromPool(pickupKind, openLane, spawnZ - 6);
+        spawnFromPool(pickupKind, openLane, spawnZ - 8);
       }
     };
 
@@ -855,24 +996,45 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
 
         if (sim.slowTimer > 0) sim.slowTimer = Math.max(0, sim.slowTimer - dt);
 
-        const targetSpeed =
+        // Controlled 35 km/h cruising pace when holding Brake (35 / 2.8 = 12.5 m/s)
+        const BRAKE_TARGET_SPEED = 12.5;
+        const baseCruiseTarget =
           (sim.nitroTimer > 0
             ? stg.nitroSpeed + engineBoost
             : sim.slowTimer > 0
             ? (stg.baseSpeed + engineBoost) * 0.56
             : stg.baseSpeed + engineBoost) * rainSpeedMult;
-        sim.speed = THREE.MathUtils.damp(sim.speed, targetSpeed, 6, dt);
+        const targetSpeed = sim.isBraking ? BRAKE_TARGET_SPEED : baseCruiseTarget;
+        braking = sim.isBraking;
+        sim.speed = THREE.MathUtils.damp(sim.speed, targetSpeed, sim.isBraking ? 7.5 : 4.5, dt);
         distDelta = sim.speed * dt;
         sim.distanceDriven += distDelta;
-        targetFov = sim.nitroTimer > 0 ? 69 : 58;
+        targetFov = sim.nitroTimer > 0 ? 69 : sim.isBraking ? 53 : 58;
 
-        // Spawn waves up until 90m before tollgate
+        // Speed-scaled minimum longitudinal safe gap between consecutive waves
+        const minReactionSec = Math.max(0.78, 1.12 - (stg.stageNumber - 1) * 0.045);
+        const minWaveGap = Math.max(stg.hazardInterval, sim.speed * minReactionSec, 30);
+        const spawnZ = -148;
+        const nearestActiveBehindSpawn = (() => {
+          let minZ = Infinity;
+          for (const item of pool) {
+            if (item.active && isHazardKind(item.kind) && item.z < minZ) minZ = item.z;
+          }
+          for (const t of trafficPool) {
+            if (t.active && t.z < minZ) minZ = t.z;
+          }
+          return minZ;
+        })();
+        const corridorClear = nearestActiveBehindSpawn >= spawnZ + minWaveGap;
+
+        // Spawn waves up until 95m before tollgate, enforcing safe longitudinal separation
         if (
           sim.distanceDriven < stg.distanceMeters - 95 &&
-          sim.distanceDriven >= sim.nextSpawnDist
+          sim.distanceDriven >= sim.nextSpawnDist &&
+          corridorClear
         ) {
-          spawnWave(-145);
-          sim.nextSpawnDist = sim.distanceDriven + stg.hazardInterval;
+          spawnWave(spawnZ);
+          sim.nextSpawnDist = sim.distanceDriven + minWaveGap;
         }
 
         // Reveal & glide Tollgate toward truck in final 135m
@@ -885,6 +1047,8 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
 
         if (remaining <= 0) {
           sim.phase = 'BRAKING_AT_GATE';
+          sim.isBraking = false;
+          setIsBraking(false);
           setPhase('BRAKING_AT_GATE');
           setDistanceLeft(0);
           // Clear any lingering lane obstacles & traffic
@@ -899,6 +1063,7 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
         }
       } else if (sim.phase === 'SIDE_HUSTLE') {
         braking = true;
+        sim.isBraking = false;
         sim.speed = 0;
         sim.nitroTimer = 0;
         distDelta = 0;
@@ -1007,16 +1172,64 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
         }
       }
 
-      // Move realistic highway traffic vehicles (Sedan, Kombi, Rural Cargo Lorry)
+      // Move realistic highway traffic vehicles with safe car-following & static-hazard avoidance
       for (const slot of trafficPool) {
         if (!slot.active || !slot.rig) continue;
-        slot.z += distDelta - slot.cruiseSpeed * dt;
-        slot.rig.mesh.position.set(LANE_XS[slot.lane], 0, slot.z);
-        slot.rig.update(dt, elapsed, slot.cruiseSpeed);
+
+        let desiredTrafficSpeed = slot.cruiseSpeed;
+
+        // 1) Maintain safe following distance behind any slower traffic vehicle ahead in same lane
+        for (const ahead of trafficPool) {
+          if (ahead === slot || !ahead.active || ahead.lane !== slot.lane) continue;
+          const gap = slot.z - ahead.z; // positive when `ahead` is further down the road (-Z)
+          if (gap > 0 && gap < 22) {
+            desiredTrafficSpeed = Math.min(desiredTrafficSpeed, ahead.currentSpeed);
+            if (gap < 15) {
+              desiredTrafficSpeed = Math.min(desiredTrafficSpeed, Math.max(0, ahead.currentSpeed - 3));
+            }
+          }
+        }
+
+        // 2) Never clip through static road spikes or barricades ahead in the same lane
+        let hazardAheadDist = Infinity;
+        for (const item of pool) {
+          if (!item.active || !isHazardKind(item.kind) || item.lane !== slot.lane) continue;
+          const gap = slot.z - item.z;
+          if (gap > -4 && gap < 24 && gap < hazardAheadDist) {
+            hazardAheadDist = gap;
+          }
+        }
+        if (hazardAheadDist < 24) {
+          // Try changing into an adjacent clear lane (while never sealing all 3 lanes!)
+          const adjLanes = ([0, 1, 2] as (0 | 1 | 2)[]).filter(
+            (ln) => Math.abs(ln - slot.lane) === 1
+          );
+          const openEscape = adjLanes.find((ln) => {
+            if (isLaneBlockedNearZ(ln, slot.z, 18, 18)) return false;
+            // Ensure moving into `ln` still leaves at least one unobstructed lane in this Z band
+            const thirdLane = ([0, 1, 2] as (0 | 1 | 2)[]).find(
+              (other) => other !== ln && other !== slot.lane
+            );
+            return thirdLane !== undefined && !isLaneBlockedNearZ(thirdLane, slot.z, 18, 18);
+          });
+          if (openEscape !== undefined) {
+            slot.lane = openEscape;
+          } else {
+            // Smoothly brake/yield behind the static hazard so it never clips through spikes
+            desiredTrafficSpeed = 0;
+          }
+        }
+
+        slot.currentSpeed = THREE.MathUtils.damp(slot.currentSpeed, desiredTrafficSpeed, 6, dt);
+        slot.z += distDelta - slot.currentSpeed * dt;
+        const targetTrafficX = LANE_XS[slot.lane];
+        slot.rig.mesh.position.x = THREE.MathUtils.damp(slot.rig.mesh.position.x, targetTrafficX, 10, dt);
+        slot.rig.mesh.position.z = slot.z;
+        slot.rig.update(dt, elapsed, slot.currentSpeed);
 
         if (
-          Math.abs(slot.z) < 2.35 &&
-          Math.abs(sim.truckX - LANE_XS[slot.lane]) < 1.8 &&
+          Math.abs(slot.z) < 2.3 &&
+          Math.abs(sim.truckX - slot.rig.mesh.position.x) < 1.75 &&
           sim.invulnTimer <= 0 &&
           sim.phase === 'DRIVING'
         ) {
@@ -1028,7 +1241,7 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
           soundEngine.playHazardHit();
           propsRef.current.onHazardHit();
           showToast('Traffic Fender Bender! +1 ★', 'warn');
-        } else if (slot.z > 15 || slot.z < -175) {
+        } else if (slot.z > 15 || slot.z < -180) {
           slot.active = false;
           slot.rig.mesh.visible = false;
         }
@@ -1126,7 +1339,7 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
           fp.rotation.y = THREE.MathUtils.damp(fp.rotation.y, steerAngle * 1.6, 16, dt);
         }
 
-        activeTruck.brakeMat.emissiveIntensity = braking ? 3.5 : 0.9;
+        activeTruck.brakeMat.emissiveIntensity = braking ? 4.4 : 0.9;
         const flamesOn = sim.nitroTimer > 0;
         for (const fl of activeTruck.nitroFlames) {
           fl.visible = flamesOn;
@@ -1249,6 +1462,8 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
   enterSideHustleRef.current = () => {
     const sim = simRef.current;
     sim.phase = 'SIDE_HUSTLE';
+    sim.isBraking = false;
+    setIsBraking(false);
     sim.speed = 0;
     sim.nitroTimer = 0;
     setNitroActive(false);
@@ -1718,40 +1933,75 @@ export const HighwayRunner3D: React.FC<HighwayRunner3DProps> = ({
         {/* Top-Right Controls Tip */}
         {phase === 'DRIVING' && (
           <div className="pointer-events-none absolute top-3 right-3 hidden sm:block rounded-lg border border-white/15 bg-[#0B0E14]/88 px-3 py-1.5 text-[11px] font-medium text-slate-300">
-            A / D or Arrows: Switch Lanes · W / Space: Nitro
+            A / D or Arrows: Switch Lanes · S / Down: Brake · W / Space: Nitro
           </div>
         )}
 
-        {/* Driving Touch Controls (Bottom Left/Right Lane Snappers + Center-Right Nitro) */}
+        {/* Driving Touch Controls (Left: Brake + Lane Snappers | Right: Nitro opposite Brake) */}
         {phase === 'DRIVING' && (
           <>
-            <div className="absolute bottom-4 left-4 flex items-center gap-2">
+            <div className="absolute bottom-4 left-4 flex flex-col items-start gap-2">
               <button
                 type="button"
-                aria-label="Steer Left Lane"
+                aria-label="Brake and Give Way"
+                aria-pressed={isBraking}
                 onPointerDown={(e) => {
                   e.stopPropagation();
-                  shiftLane(-1);
+                  e.currentTarget.setPointerCapture?.(e.pointerId);
+                  startBraking();
                 }}
-                className="flex h-14 w-16 items-center justify-center rounded-xl border border-white/25 bg-[#0B0E14]/88 text-white shadow-lg active:scale-95 active:bg-amber-500 active:text-black"
-              >
-                <ChevronLeft className="h-7 w-7" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                aria-label="Steer Right Lane"
-                onPointerDown={(e) => {
+                onPointerUp={(e) => {
                   e.stopPropagation();
-                  shiftLane(1);
+                  stopBraking();
                 }}
-                className="flex h-14 w-16 items-center justify-center rounded-xl border border-white/25 bg-[#0B0E14]/88 text-white shadow-lg active:scale-95 active:bg-amber-500 active:text-black"
+                onPointerCancel={(e) => {
+                  e.stopPropagation();
+                  stopBraking();
+                }}
+                onLostPointerCapture={() => stopBraking()}
+                className={`inline-flex h-12 sm:h-14 min-w-[116px] items-center justify-center gap-2 rounded-xl border px-4 font-display text-lg font-extrabold tracking-wide shadow-xl transition active:scale-95 ${
+                  isBraking
+                    ? 'border-red-300 bg-red-600 text-white shadow-red-600/40'
+                    : 'border-red-500/60 bg-[#250C10]/92 text-red-200 hover:bg-red-600/80 hover:text-white'
+                }`}
               >
-                <ChevronRight className="h-7 w-7" aria-hidden="true" />
+                <span
+                  className={`h-2.5 w-2.5 rounded-full ${
+                    isBraking ? 'bg-white' : 'bg-red-500'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>{isBraking ? 'BRAKING' : 'BRAKE'}</span>
               </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="Steer Left Lane"
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    shiftLane(-1);
+                  }}
+                  className="flex h-14 w-16 items-center justify-center rounded-xl border border-white/25 bg-[#0B0E14]/88 text-white shadow-lg active:scale-95 active:bg-amber-500 active:text-black"
+                >
+                  <ChevronLeft className="h-7 w-7" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Steer Right Lane"
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    shiftLane(1);
+                  }}
+                  className="flex h-14 w-16 items-center justify-center rounded-xl border border-white/25 bg-[#0B0E14]/88 text-white shadow-lg active:scale-95 active:bg-amber-500 active:text-black"
+                >
+                  <ChevronRight className="h-7 w-7" aria-hidden="true" />
+                </button>
+              </div>
             </div>
 
             <div className="pointer-events-none absolute bottom-5 left-1/2 -translate-x-1/2 hidden md:block rounded-full bg-[#0B0E14]/85 px-3 py-1 text-[11px] font-semibold text-slate-300 border border-white/10">
-              Swipe Left / Right or Tap Buttons · Dodge Red Traps · Smash $ Crates
+              Hold BRAKE to Give Way · Switch Lanes · Smash $ Crates
             </div>
 
             <div className="absolute bottom-4 right-4 flex flex-col items-end gap-1.5">
